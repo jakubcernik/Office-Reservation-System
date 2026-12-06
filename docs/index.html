@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Reservation System – documentation</title>
+<style>
+:root {
+    --ink: #1c2430;
+    --muted: #5b6675;
+    --line: #dde3ea;
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --accent: #0b5cad;
+    --accent-soft: #e8f1fb;
+    --ok: #17693a;
+    --ok-soft: #e6f4ec;
+    --warn: #8a4b00;
+    --warn-soft: #fdf1df;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+    margin: 0;
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+}
+a { color: var(--accent); }
+a:focus-visible, button:focus-visible { outline: 3px solid #f0a000; outline-offset: 2px; }
+.skip { position: absolute; left: -999px; }
+.skip:focus { left: 8px; top: 8px; background: var(--card); padding: 8px 12px; z-index: 10; }
+
+.topbar { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+.topbar-inner { max-width: 1180px; margin: 0 auto; padding: 10px 20px; display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; }
+.brand { font-weight: 700; color: var(--ink); text-decoration: none; margin-right: auto; }
+.topbar nav { display: flex; flex-wrap: wrap; gap: 4px; }
+.topbar nav a { padding: 6px 10px; border-radius: 6px; text-decoration: none; color: var(--ink); font-size: 15px; }
+.topbar nav a:hover { background: var(--accent-soft); }
+.topbar nav a[aria-current="page"] { background: var(--accent); color: #fff; }
+
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 10px; }
+h2 { font-size: 1.35rem; margin: 40px 0 12px; }
+h3 { font-size: 1.1rem; margin: 26px 0 8px; }
+.lead { font-size: 1.15rem; color: var(--muted); max-width: 46rem; margin: 0 0 8px; }
+
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+.card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.card p { margin: 0; color: var(--muted); }
+.step { counter-increment: step; }
+.step h3::before { content: counter(step) ". "; color: var(--accent); }
+.steps { counter-reset: step; }
+a.card { text-decoration: none; color: inherit; display: block; }
+a.card:hover { border-color: var(--accent); box-shadow: 0 2px 10px rgba(11, 92, 173, .12); }
+a.card h3 { color: var(--accent); }
+.plain-list { margin: 0; padding-left: 20px; max-width: 46rem; }
+.plain-list li { margin: 6px 0; }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.open { background: var(--warn-soft); color: var(--warn); }
+footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+
+.doc-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 32px; align-items: start; }
+.sidebar { position: sticky; top: 70px; font-size: 14px; max-height: calc(100vh - 90px); overflow: auto; }
+.sidebar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+.sidebar ul { list-style: none; margin: 0 0 20px; padding: 0; }
+.sidebar a { display: block; padding: 4px 8px; border-radius: 5px; text-decoration: none; color: var(--ink); }
+.sidebar a:hover { background: var(--accent-soft); }
+@media (max-width: 860px) {
+    .doc-layout { grid-template-columns: 1fr; }
+    .sidebar { position: static; max-height: none; }
+}
+
+.doc { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 26px 30px; min-width: 0; }
+.doc h1 { margin-top: 0; }
+.doc h2 { border-top: 1px solid var(--line); padding-top: 22px; }
+.doc h1 + p { font-size: 1.1rem; color: var(--muted); }
+.doc table { border-collapse: collapse; display: block; overflow-x: auto; margin: 14px 0; font-size: 15px; }
+.doc th, .doc td { border: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+.doc th { background: var(--bg); }
+.doc code { background: #eef1f5; padding: 1px 5px; border-radius: 4px; font-size: .9em; }
+.doc pre { background: #18202b; color: #e6edf3; padding: 14px 16px; border-radius: 8px; overflow-x: auto; font-size: 14px; }
+.doc pre code { background: none; padding: 0; color: inherit; }
+.doc blockquote { margin: 12px 0; padding: 4px 16px; border-left: 4px solid var(--accent); background: var(--accent-soft); }
+.doc .mermaid { text-align: center; margin: 16px 0; overflow-x: auto; }
+.doc h2, .doc h3 { scroll-margin-top: 70px; }
+.notice { background: var(--warn-soft); border: 1px solid #f0cf9a; border-radius: 8px; padding: 14px 16px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <a class="brand" href="#/">Office Reservation System</a>
+        <nav aria-label="Documents" id="topnav"></nav>
+    </div>
+</header>
+
+<main id="main" class="wrap">
+
+<section id="home">
+    <h1>Book a desk or a parking spot for the day</h1>
+    <p class="lead">The Office Reservation System is a small web application for a company office. People pick a day, see what is free and reserve it. This page explains it in plain words and points to the detailed documents.</p>
+
+    <h2>How it works</h2>
+    <div class="grid steps">
+        <div class="card step"><h3>Pick a day</h3><p>You see a floor plan with free desks and parking spots.</p></div>
+        <div class="card step"><h3>Reserve with one click</h3><p>The desk is yours at once. A few special places first need a yes from the office manager.</p></div>
+        <div class="card step"><h3>Check in by 10:00</h3><p>On the day, press <em>Check in</em>. It shows you really came.</p></div>
+        <div class="card step"><h3>Cancel if plans change</h3><p>The desk goes back to the others straight away.</p></div>
+    </div>
+
+    <h2>The rules</h2>
+    <ul class="plain-list">
+        <li><strong>One person per place and day.</strong> Two people never get the same desk or parking spot.</li>
+        <li><strong>One desk per person and day.</strong> Nobody can block several desks.</li>
+        <li><strong>Parking only with a desk.</strong> You can park only on a day you also have a desk.</li>
+        <li><strong>Some places need approval.</strong> The office manager says yes or no. If nobody decides by the end of that day, the request expires.</li>
+        <li><strong>No check-in, no desk.</strong> A desk without check-in is released at 10:00, together with your parking spot for that day. Cancelling the desk cancels the parking too.</li>
+        <li><strong>Yesterday is closed.</strong> A day that is over cannot be booked or changed.</li>
+        <li><strong>You always get an e-mail</strong> when something happens to your reservation.</li>
+    </ul>
+
+    <h2>What a reservation can look like</h2>
+    <div class="grid">
+        <div class="card"><h3>Confirmed</h3><p>The place is yours for that day.</p></div>
+        <div class="card"><h3>Waiting for approval</h3><p>The manager has not decided yet. The place is still free for others.</p></div>
+        <div class="card"><h3>Rejected or expired</h3><p>The manager said no, or nobody decided in time.</p></div>
+        <div class="card"><h3>Cancelled</h3><p>You gave the place up.</p></div>
+        <div class="card"><h3>Released</h3><p>You did not check in by 10:00.</p></div>
+        <div class="card"><h3>Completed</h3><p>The day is over and you used the place.</p></div>
+    </div>
+
+    <h2>Where to read more</h2>
+    <div class="grid">
+        <a class="card" href="#/../README.md"><h3>Setup guide</h3><p>I want to install and run the application.</p></a>
+        <a class="card" href="#/specification.md"><h3>Specification</h3><p>I want to know exactly what the system does and which rules it keeps.</p></a>
+        <a class="card" href="#/architecture.md"><h3>Architecture</h3><p>I want to know how it is built and why.</p></a>
+        <a class="card" href="#/detailed-design.md"><h3>Detailed design</h3><p>I want to see how confirming a reservation works inside.</p></a>
+        <a class="card" href="#/evidence.md"><h3>Evidence</h3><p>I want to see what was tested and measured.</p></a>
+        <a class="card" href="#/risks.md"><h3>Risks and plan</h3><p>I want to know what can go wrong and what is still open.</p></a>
+        <a class="card" href="#/assessments/c06-our-project-by-edugrid.md"><h3>Assessment of our project</h3><p>What another team found when they reviewed us.</p></a>
+        <a class="card" href="#/assessments/c06-rent-a-partner-by-us.md"><h3>Assessment we wrote</h3><p>What we found when we reviewed another team.</p></a>
+    </div>
+
+    <h2>Project status, 6 December 2026</h2>
+    <ul class="plain-list">
+        <li><span class="pill ok">done</span> Booking, availability, approval, cancelling</li>
+        <li><span class="pill ok">done</span> Check-in and release of unused desks at 10:00</li>
+        <li><span class="pill ok">done</span> E-mail for every change, sent again when it fails</li>
+        <li><span class="pill ok">done</span> Requests expire at night without anyone opening a page</li>
+        <li><span class="pill ok">done</span> Rules cannot be bypassed in the admin pages</li>
+        <li><span class="pill ok">done</span> 94 automatic tests pass</li>
+        <li><span class="pill open">open</span> The "many people click at once" test has not been run on the production database service (Supabase)</li>
+    </ul>
+
+    <footer>
+        Coursework for SWI by Jakub Černík, Ondřej Kania and Vojtěch Korduliak.
+        Course files: <a href="ORS_C08_Project_Status.pptx">C08 status report (Czech)</a>,
+        <a href="SWI_C07_C08_Assignment_CZ_EN_FINAL.html">C07–C08 assignment</a>.
+    </footer>
+</section>
+
+<section id="reader" class="doc-layout" hidden>
+    <aside class="sidebar" aria-label="Page navigation">
+        <h2>On this page</h2>
+        <ul id="toc"></ul>
+    </aside>
+    <article class="doc" id="doc" aria-live="polite"></article>
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.3/dist/mermaid.min.js"></script>
+<script>
+(function () {
+    var DOCS = [
+        ["", "Overview"],
+        ["../README.md", "Setup"],
+        ["specification.md", "Specification"],
+        ["architecture.md", "Architecture"],
+        ["detailed-design.md", "Detailed design"],
+        ["evidence.md", "Evidence"],
+        ["risks.md", "Risks and plan"]
+    ];
+    var base = new URL(".", location.href);
+    var home = document.getElementById("home");
+    var reader = document.getElementById("reader");
+    var doc = document.getElementById("doc");
+    var toc = document.getElementById("toc");
+    var topnav = document.getElementById("topnav");
+
+    DOCS.forEach(function (entry) {
+        var link = document.createElement("a");
+        link.href = "#/" + entry[0];
+        link.textContent = entry[1];
+        link.dataset.path = entry[0];
+        topnav.appendChild(link);
+    });
+
+    if (window.mermaid) { mermaid.initialize({ startOnLoad: false, securityLevel: "strict" }); }
+
+    // Same ids as GitHub gives headings, so the links inside the .md files work in both places.
+    function slug(text) {
+        return text.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ /g, "-");
+    }
+
+    function route() {
+        var parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("@");
+        return { path: parts[0], anchor: parts[1] || "" };
+    }
+
+    function pathFromUrl(url) {
+        if (url.href.indexOf(base.href) === 0) { return url.href.slice(base.href.length); }
+        var parent = new URL("..", base).href;
+        return url.href.indexOf(parent) === 0 ? "../" + url.href.slice(parent.length) : null;
+    }
+
+    function fixLinks(path) {
+        var here = new URL(path, base);
+        doc.querySelectorAll("a[href]").forEach(function (a) {
+            var href = a.getAttribute("href");
+            if (/^[a-z]+:/i.test(href)) { return; }
+            if (href.charAt(0) === "#") { a.setAttribute("href", "#/" + path + "@" + href.slice(1)); return; }
+            var target = new URL(href, here);
+            var anchor = target.hash.slice(1);
+            target.hash = "";
+            var targetPath = pathFromUrl(target);
+            if (targetPath !== null && /\.md$/.test(targetPath)) {
+                a.setAttribute("href", "#/" + targetPath + (anchor ? "@" + anchor : ""));
+            } else {
+                a.setAttribute("href", target.href);
+            }
+        });
+    }
+
+    function show(path, anchor) {
+        topnav.querySelectorAll("a").forEach(function (a) {
+            if (a.dataset.path === path) { a.setAttribute("aria-current", "page"); } else { a.removeAttribute("aria-current"); }
+        });
+        home.hidden = path !== "";
+        reader.hidden = path === "";
+        if (path === "") { document.title = "Office Reservation System – documentation"; window.scrollTo(0, 0); return; }
+        if (doc.dataset.path === path) { jump(anchor); return; }
+
+        fetch(new URL(path, base)).then(function (response) {
+            if (!response.ok) { throw new Error(response.status); }
+            return response.text();
+        }).then(function (text) {
+            doc.innerHTML = marked.parse(text);
+            doc.dataset.path = path;
+            toc.innerHTML = "";
+            doc.querySelectorAll("h1, h2, h3, h4").forEach(function (heading) {
+                heading.id = slug(heading.textContent);
+                if (heading.tagName !== "H2" || heading.textContent === "Contents") { return; }
+                var item = document.createElement("li");
+                var link = document.createElement("a");
+                link.href = "#/" + path + "@" + heading.id;
+                link.textContent = heading.textContent;
+                item.appendChild(link);
+                toc.appendChild(item);
+            });
+            fixLinks(path);
+            doc.querySelectorAll("code.language-mermaid").forEach(function (code) {
+                var holder = document.createElement("div");
+                holder.className = "mermaid";
+                holder.textContent = code.textContent;
+                code.parentNode.replaceWith(holder);
+            });
+            var title = doc.querySelector("h1");
+            document.title = (title ? title.textContent + " – " : "") + "Office Reservation System";
+            var drawn = window.mermaid ? mermaid.run({ nodes: doc.querySelectorAll(".mermaid") }) : Promise.resolve();
+            drawn.catch(function () {}).then(function () { jump(anchor); });
+        }).catch(function () {
+            delete doc.dataset.path;
+            toc.innerHTML = "";
+            doc.innerHTML = '<div class="notice"><strong>This document could not be loaded.</strong> ' +
+                "Open the page through a web server, not as a file: run <code>python -m http.server</code> " +
+                "in the repository root and open <code>http://127.0.0.1:8000/docs/</code>.</div>";
+        });
+    }
+
+    function jump(anchor) {
+        var target = anchor && document.getElementById(anchor);
+        if (target) { target.scrollIntoView(); } else { window.scrollTo(0, 0); }
+    }
+
+    function update() { var r = route(); show(r.path, r.anchor); }
+    window.addEventListener("hashchange", update);
+    update();
+})();
+</script>
+</body>
+</html>

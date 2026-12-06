@@ -1,106 +1,50 @@
 # Office Reservation System
 
-A first-version Django application for office desks and parking spot reservations.
+A Django web application for booking office desks and parking spots by the day.
 
-## What is included
+## Contents
 
-- Django project with SQLite storage, or PostgreSQL (Supabase) via `DATABASE_URL`
-- Login/logout via Django authentication
-- Availability page for desks and parking spots
-- Create, confirm, and cancel reservation flows (reserving takes one action)
-- Django admin for resource and reservation management
-- Approval flow for resources that need an office manager's decision
-- Core business rule: parking confirmation requires a confirmed desk reservation for the same date
-- JSON endpoint `POST /reservations` (CP1 walking skeleton)
+- [What it does](#what-it-does)
+- [Documentation](#documentation)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Configuration](#configuration)
+- [Scheduled jobs](#scheduled-jobs)
+- [Tests](#tests)
+- [Project layout](#project-layout)
+- [Course deliverables](#course-deliverables)
 
-## CP1 walking skeleton (C02 definition)
+## What it does
 
-This section defines one concrete end-to-end path that must be runnable after C03 (before C04).
+- Shows free desks and parking spots for a day, as a list and as a floor plan.
+- Books a resource with one click. Some resources need approval by an office manager.
+- Lets the owner cancel a reservation and check in on the day.
+- Releases desks nobody checked in to by 10:00.
+- Sends an e-mail for every change of a reservation.
 
-### Scope
+Main rules: one user per resource and day, one desk per user and day, parking only with a desk.
 
-- Endpoint: `POST /reservations`
-- Flow: `validate -> persist -> return reservation ID -> automated check`
-- Goal: verify that one reservation can go through the full path from HTTP request to database row and back to HTTP response.
+## Documentation
 
-### Request contract
+| Document | Read it when you want to know |
+| --- | --- |
+| [Specification](docs/specification.md) | what the system must do: operations, states, rules |
+| [Architecture](docs/architecture.md) | how it is built and why |
+| [Detailed design](docs/detailed-design.md) | how confirming a reservation works inside |
+| [Evidence](docs/evidence.md) | what was tested and measured |
+| [Risks and plan](docs/risks.md) | what can go wrong and what is still open |
+| Assessments: [of our project](docs/assessments/c06-our-project-by-edugrid.md), [written by us](docs/assessments/c06-rent-a-partner-by-us.md) | what the C06 peer reviews found |
 
-`POST /reservations`
+The same documents as a web page: open `docs/index.html` through a web server, for example `python -m http.server` in the repository root and then `http://127.0.0.1:8000/docs/`.
 
-```json
-{
-  "resource_id": 1,
-  "reservation_date": "2026-09-21"
-}
-```
+## Requirements
 
-### Validation (minimum for CP1)
+- Python 3.12 or 3.13. On Python 3.14 Django 5.1 cannot render templates.
+- Nothing else for local use. PostgreSQL is optional.
 
-- user is authenticated
-- `resource_id` exists and is active
-- `reservation_date` is a valid date
+## Quick start
 
-### Persistence (minimum for CP1)
-
-- create one reservation row in SQLite using Django ORM
-- initial status for CP1: `DRAFT`
-
-### Response contract
-
-- success status: `201 Created`
-- body includes created identifier:
-
-```json
-{
-  "reservation_id": 123
-}
-```
-
-### Automated check (must be runnable in C03)
-
-- one integration test sends `POST /reservations`
-- test asserts `201` response and `reservation_id` in JSON
-- test verifies the reservation row exists in DB with matching user/resource/date
-
-Command:
-
-```
-python manage.py test reservations.tests.test_walking_skeleton
-```
-
-Status: defined in C02, implemented in C06 (it was planned for C03 but not done there). Endpoint: `reservations/controllers/api.py`, test class `WalkingSkeletonReservationCreateTests` in `reservations/tests/test_walking_skeleton.py`. It uses the normal session login; a browser client has to send the CSRF token like any other form. Persistence is the configured database (SQLite locally, PostgreSQL when `DATABASE_URL` is set).
-
-## Local setup
-
-### One-command scripts on Windows
-
-- First time only:
-  ```powershell
-  .\scripts\first-run.ps1
-  ```
-- Every next start:
-  ```powershell
-  .\scripts\run.ps1
-  ```
-
-The first script creates the virtual environment, installs dependencies, runs migrations, and can create a superuser.
-
-1. Create and activate a virtual environment.
-2. Install dependencies.
-3. Run migrations.
-4. Create a superuser.
-5. Start the development server.
-
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
-```
-
-On macOS / Linux:
+macOS / Linux:
 
 ```bash
 python3 -m venv .venv
@@ -112,142 +56,125 @@ python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/` in your browser.
-
-## Database: SQLite or Supabase (PostgreSQL)
-
-The database is selected by the `DATABASE_URL` environment variable, which is read from the git-ignored `.env` file in the project root:
-
-| `DATABASE_URL` | Database used |
-| --- | --- |
-| not set | local `db.sqlite3` file |
-| set | the PostgreSQL database in that URL (for example Supabase) |
-
-Other variables in `.env`:
-
-| Variable | Meaning |
-| --- | --- |
-| `DJANGO_SECRET_KEY` | secret key of this machine |
-| `DJANGO_DEBUG` | `true` or `false` |
-| `DJANGO_ALLOWED_HOSTS` | comma separated host names |
-| `DJANGO_USE_SQLITE` | `true` forces the local SQLite file even when `DATABASE_URL` is set |
-
-A complete `.env` therefore looks like this (values are made up):
-
-```dotenv
-DJANGO_SECRET_KEY=django-insecure-change-me
-DJANGO_DEBUG=true
-DJANGO_ALLOWED_HOSTS=127.0.0.1,localhost
-
-# Database. Comment this line out to fall back to the local db.sqlite3 file.
-DATABASE_URL=postgresql://postgres.abcdefghijklmnop:your-password@aws-0-eu-central-1.pooler.supabase.com:5432/postgres
-
-DJANGO_USE_SQLITE=false
-```
-
-### Connecting to Supabase
-
-1. Create a project on [supabase.com](https://supabase.com) and keep the database password.
-2. Open **Project Settings -> Database -> Connection string -> URI**.
-3. Put that string into `.env` as `DATABASE_URL` and replace the password placeholder.
-4. Create the tables, the admin user, and optionally demo data:
+Windows:
 
 ```powershell
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py seed_demo_data
+.\scripts\first-run.ps1    # first time: venv, packages, migrations, superuser
+.\scripts\run.ps1          # every next start
 ```
 
-Notes:
+Open `http://127.0.0.1:8000/`. Admin is at `/admin/`.
 
-- The dashboard placeholder is written as `[YOUR-PASSWORD]`. Replace the whole `[YOUR-PASSWORD]` part **including the square brackets** - the brackets are not part of the password.
-- A password with characters like `[`, `]`, `@`, `#`, `:` or `/` has to be percent-encoded inside the URL, for example `[` becomes `%5B`. A password of only letters and digits avoids the problem completely.
-- Prefer the **session pooler** string (host `*.pooler.supabase.com`, port `5432`). It works over IPv4. On the transaction pooler (port `6543`) PgBouncer cannot keep server-side cursors open; `settings.py` detects that and sets `DISABLE_SERVER_SIDE_CURSORS` for you.
-- Supabase requires TLS. `settings.py` adds `sslmode=require` for remote hosts, so the connection string does not need to carry it.
-- `python manage.py test` runs on SQLite by default: the test runner creates and drops a throwaway database, which Supabase does not allow. To test on PostgreSQL use your own server via `TEST_DATABASE_URL` (see "Run tests").
+`seed_demo_data` creates 12 desks, 6 parking spots and two resources that need approval (`VED-01`, `P-VIP`). Add `--demo-user <username>` to create sample reservations for an existing user.
 
-To check which database is used right now:
+## Configuration
 
-```powershell
+Settings come from environment variables or from a git-ignored `.env` file in the project root. All are optional.
+
+| Variable | Meaning | Default |
+| --- | --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string, for example Supabase | local `db.sqlite3` |
+| `DJANGO_USE_SQLITE` | `true` forces SQLite even when `DATABASE_URL` is set | `false` |
+| `DJANGO_SECRET_KEY` | secret key | insecure development key |
+| `DJANGO_DEBUG` | `true` or `false` | `true` |
+| `DJANGO_ALLOWED_HOSTS` | host names separated by commas | empty |
+| `EMAIL_HOST` | SMTP server. When empty, e-mails are printed to the console. | empty |
+| `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | SMTP details | `587`, empty, empty, `true` |
+| `DEFAULT_FROM_EMAIL` | sender address | `office-reservations@localhost` |
+| `TEST_DATABASE_URL` | PostgreSQL server for tests, see [Tests](#tests) | SQLite |
+
+### Supabase
+
+1. Create a project on [supabase.com](https://supabase.com).
+2. Copy **Project Settings → Database → Connection string → URI** into `.env` as `DATABASE_URL`.
+3. Run `python manage.py migrate`, then `createsuperuser` and optionally `seed_demo_data`.
+
+Things that go wrong:
+
+- Replace the whole `[YOUR-PASSWORD]` placeholder, brackets included.
+- Characters such as `@ # : / [ ]` in the password must be percent-encoded in the URL.
+- Use the **session pooler** string (host `*.pooler.supabase.com`, port `5432`).
+
+To see which database is in use:
+
+```bash
 python manage.py shell -c "from django.db import connection; print(connection.vendor, connection.settings_dict['HOST'])"
 ```
 
-## Reserving and approvals
+## Scheduled jobs
 
-Reserving takes **one action**: pick a date on the availability page and press **Reserve**. The reservation is created and confirmed in the same step, so the resource is taken immediately.
+One command does all time-driven work:
 
-Resources with `requires_approval` set (Django admin, **off by default**) are the exception: reserving such a resource creates a request that waits for an office manager. Requests do **not** block the resource, and a request nobody decides expires at the end of the day the reservation is for.
-
-Managers are staff accounts or members of the `Office Manager` group, and they decide on the **Approvals** page. The demo data contains two such resources: desk `VED-01` and parking spot `P-VIP`.
-
-A reservation can still be created as a draft (service layer or Django admin) and confirmed later — the four basic operations stay distinct, the interface just does not ask for the extra step. A failed check leaves nothing behind: no half-finished reservation and no orphaned draft.
-
-## Run tests
-
+```bash
+python manage.py run_scheduled_jobs
 ```
+
+| Job | Effect |
+| --- | --- |
+| Expire requests | approval requests and drafts whose day is over become `EXPIRED` |
+| Release no-shows | from 10:00, today's desks without check-in become `NO_SHOW`, with the same user's parking |
+| Complete past days | used reservations of past days become `COMPLETED` |
+| Retry e-mails | e-mails that failed are sent again, 5 attempts in total |
+
+The command is safe to run at any time and as often as you like. Run it at least after midnight and at 10:00 (server time zone Europe/Prague):
+
+```cron
+5 0 * * *  cd /path/to/project && .venv/bin/python manage.py run_scheduled_jobs >> jobs.log 2>&1
+0 10 * * * cd /path/to/project && .venv/bin/python manage.py run_scheduled_jobs >> jobs.log 2>&1
+```
+
+Without cron nothing expires and no desk is released. Nothing breaks: a reservation whose day is over cannot be approved, confirmed or cancelled either way.
+
+## Tests
+
+```bash
 python manage.py test
 ```
 
-The default run uses SQLite. The C04 concurrency measurement (`reservations.tests.test_quality_concurrency`) needs PostgreSQL and is skipped on SQLite. To run it, or the whole suite, on a PostgreSQL server of your own (never the shared Supabase database):
+The default run uses SQLite and skips the two concurrency tests. To run everything on PostgreSQL, point `TEST_DATABASE_URL` to a server of your own. The test runner creates and drops its own `test_...` database there. Never use the shared Supabase database.
 
-```
-TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:5432/postgres python manage.py test
-```
-
-The test runner creates and drops its own `test_...` database on that server.
-
-## Seed demo data
-
-To populate the database with example desks and parking spots, run:
-
-```powershell
-py manage.py seed_demo_data
+```bash
+docker run -d --rm --name ors-pg -e POSTGRES_HOST_AUTH_METHOD=trust -p 127.0.0.1:54329:5432 postgres:16
+TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python manage.py test
+docker stop ors-pg
 ```
 
-To also create sample reservations for an existing user, pass the username:
+Results are recorded in [Evidence](docs/evidence.md).
 
-```powershell
-py manage.py seed_demo_data --demo-user jakub
-```
-
-## Main app modules
-
-The app is layered as MVC with a service layer; a layer imports only the layers below it (RULE-3):
+## Project layout
 
 ```
 reservations/
-├── controllers/     Controller — forms, context processor, request handlers (auth, availability, reservations, approvals, api)
-├── services/        Service layer — owns every Reservation lifecycle state change
-│   ├── lifecycle.py     create / confirm / cancel
-│   ├── approvals.py     approve / reject, pending requests
-│   ├── expiry.py        PENDING_APPROVAL → EXPIRED on read (BR-06)
-│   ├── rules.py         allocation rules shared by confirm and approve (BR-02, BR-04, BR-08)
-│   ├── permissions.py   who is an office manager
-│   ├── availability.py  read queries: free resources, user's reservations
-│   ├── floor_plan.py    floor plan spots for the availability page
-│   └── errors.py
-├── models/          Model — resource.py, reservation.py
-├── integrations/    notifications.py — notification delivery (best-effort)
-├── templates/       View — server-rendered pages
-├── tests/           one test module per unit + test_architecture.py
-├── static/, migrations/, management/commands/
-└── urls.py, admin.py
+├── controllers/     request handlers and forms
+├── services/        every reservation state change, rules, read queries
+├── integrations/    e-mail delivery and retry
+├── models/          Resource, Reservation, FailedNotification
+├── templates/       pages
+├── management/      commands: seed_demo_data, run_scheduled_jobs
+└── tests/
+office_reservation_system/   Django settings and URLs
+docs/                        documentation and its web page
+scripts/                     Windows helper scripts
 ```
 
-Code outside `services/` imports the public API from `reservations.services`, not from its modules. The mapping from the C03 elements to these layers is in the change record "layered MVC with a service layer" in [`docs/architecture-and-decisions.md`](docs/architecture-and-decisions.md).
+A layer imports only the layers below it. Three architecture rules are checked by `reservations/tests/test_architecture.py`; see [Architecture](docs/architecture.md#3-layers-and-rules).
 
-Architecture rules from C03 are protected by `reservations/tests/test_architecture.py`; see [`docs/c03-architecture.md`](docs/c03-architecture.md).
+## Course deliverables
 
-## Assessment handover (C06)
+The project is coursework for SWI. Where each part lives:
 
-| Item | Value |
+| Course step | Location |
 | --- | --- |
-| Project | Office Reservation System |
-| Assessed tag | `c06` |
-| How to build / run | see "Local setup" (Windows) or the macOS / Linux block below it |
-| How to run tests | `python manage.py test` (SQLite); C04 measurement on PostgreSQL via `TEST_DATABASE_URL`, see "Run tests" |
-| C02 artifacts | `docs/intent-and-change.md`; evidence in `docs/evidence-and-evolution.md` ("Evidence C02") |
-| C03 artifacts | `docs/c03-architecture.md`, Part A in `docs/architecture-and-decisions.md`; file/line references there belong to tag `c03` |
-| C04 evidence | `docs/evidence-and-evolution.md` ("C04 — Quality & Measurement"), `reservations/tests/test_quality_concurrency.py` |
-| C05 artifacts | `docs/architecture-and-decisions.md` ("C05 Detailed Design"), evidence in `docs/evidence-and-evolution.md`, tests in `reservations/tests/test_confirmation_dd.py` |
-| Architecture rule check | `reservations/tests/test_architecture.py` |
+| C01 Project frame | [Specification, section 1](docs/specification.md#1-project-frame) |
+| C02 Specification and approval change | [Specification](docs/specification.md) |
+| C03 Architecture | [Architecture](docs/architecture.md) |
+| C04 Quality and measurement | [Evidence, section 3](docs/evidence.md#3-concurrency-measurement) |
+| C05 Detailed design | [Detailed design](docs/detailed-design.md), [Evidence, section 4](docs/evidence.md#4-detailed-design-verification) |
+| C06 Assessment | [of our project](docs/assessments/c06-our-project-by-edugrid.md), [written by us](docs/assessments/c06-rent-a-partner-by-us.md), [Evidence, section 7](docs/evidence.md#7-findings-and-what-we-did) |
+| C07 Risks | [Risks and plan](docs/risks.md) |
+| C08 Status report | `docs/ORS_C08_Project_Status.pptx` (Czech, state on 1 Nov 2026) |
+| CP1 walking skeleton | `POST /reservations`, `reservations/tests/test_walking_skeleton.py` |
+
+Assignment and templates from the course: `docs/SWI_C07_C08_Assignment_CZ_EN_FINAL.html`, `docs/SWI_C08_Project_Status_NEW_CLEAN.pptx`.
+
+Git tags `v0.2`, `c03`, `c05`, `c06`, `c08` mark the state handed in at each step. The original Czech documents are in tag `c08`.
