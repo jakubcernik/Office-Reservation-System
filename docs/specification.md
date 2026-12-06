@@ -290,7 +290,7 @@ The full Czech text of v0.1 to v0.3, including the impact analysis of the approv
 
 ## 11. Change request CR-01: booking horizon
 
-A controlled change (course step C08). **Status: proposed, not implemented.** Nothing in sections 1 to 10 has changed because of it.
+A controlled change (course step C08). **Status: accepted, not implemented.** Nothing in sections 1 to 10 has changed because of it.
 
 ### Request
 
@@ -349,13 +349,11 @@ Doing nothing leaves the need unanswered: the no-show release helps on the day, 
 
 | Item | Value |
 | --- | --- |
-| Proposal | **ACCEPT option A** |
+| Decision | **ACCEPT option A** |
 | Reason | It is the only option that meets AC-02 and AC-03, and the smallest one. |
-| Owner | not set |
-| Peer reviewer, challenged assumption | **not done yet** |
-| Date | proposed 6 Dec 2026 |
-
-The decision is not final until a classmate has reviewed it and the owner is named.
+| Owner | Jakub Černík; approved 6 Dec 2026 |
+| Peer reviewer, challenged assumption | Jakub Černík; no challenged assumption recorded |
+| Date | 6 Dec 2026 |
 
 ### Hand-over to C09
 
