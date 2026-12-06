@@ -15,6 +15,7 @@ What was actually run and measured, and what we did with each finding. A claim c
 7. [Findings and what we did](#7-findings-and-what-we-did)
 8. [Evidence gaps](#8-evidence-gaps)
 9. [Tags](#9-tags)
+10. [Change request CR-01: test cases](#10-change-request-cr-01-test-cases)
 
 ## 1. Current test result
 
@@ -218,3 +219,59 @@ Form: [assessments/c06-our-project-by-edugrid.md](assessments/c06-our-project-by
 | `c05` | `e0673ab` | detailed design, 58 tests |
 | `c06` | `a3cfb3f` | assessed baseline, 66 tests |
 | `c08` | `ac5c351` | status report baseline, 71 tests |
+
+## 10. Change request CR-01: test cases
+
+Test cases for [CR-01 Booking horizon](specification.md#11-change-request-cr-01-booking-horizon). They record the behaviour **before** the change. The expected results were written before the run; the actual results were filled in after it.
+
+| Item | Value |
+| --- | --- |
+| Baseline | commit `6bce0af` on `main`; specification v0.4; schema migration `reservations.0003` |
+| Runtime | Python 3.12, Django 5.1, PostgreSQL 16 in a local container, empty migrated database |
+| Command | `DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python manage.py shell < scripts/c08_baseline_check.py` |
+| Interface | the real pages: login and the Reserve form, `POST /reservations/create/` |
+| Independent check | SQL query on the database after the run (below) |
+| Roles and data | employees `tc_alice`, `tc_bob`; desks `A01`, `A02`, active, no approval needed; whole days, server date in Europe/Prague |
+
+### TC-C08-01 Booking far ahead is accepted
+
+Test basis: OP-01 and REQ-01 in specification v0.4. They refuse only a day that is over; there is no upper limit. This is the limitation CR-01 is about.
+
+| # | Action | Expected, written before the run | Actual, after the run |
+| --- | --- | --- | --- |
+| 1 | Reset: delete reservations, create both users and both desks | no reservation stored | `[]`, as expected |
+| 2 | `tc_alice` reserves `A01` for today + 60 days | accepted: redirect (302) and the message "... reserved for ..." | 302, "Desk A01 reserved for 2027-02-04." |
+| 3 | Read the stored reservations | one row: `tc_alice`, `A01`, +60 days, `CONFIRMED` | `('tc_alice', 'A01', 60, 'CONFIRMED')` |
+| 4 | `tc_alice` reserves `A02` for today + 1 day | accepted the same way; the two desks are on different days, so BR-08 does not apply | 302, "Desk A02 reserved for 2026-12-07." |
+| 5 | Read the stored reservations | two rows, both `CONFIRMED` | both rows `CONFIRMED` |
+
+Verdict: **PASS** (run 6 Dec 2026, twice with the same result). The system accepts a booking 60 days ahead. That matches the accepted specification and is the behaviour CR-01 wants to change.
+
+### TC-C08-02 A second user cannot take a confirmed desk
+
+Test basis: BR-02 and REQ-03 in specification v0.4. This must still hold after CR-01.
+
+| # | Action | Expected, written before the run | Actual, after the run |
+| --- | --- | --- | --- |
+| 1 | Reset as above, then `tc_alice` reserves `A01` for today + 1 day | accepted | 302, "Desk A01 reserved for 2026-12-07." |
+| 2 | Read the stored reservations | one row: `tc_alice`, `A01`, +1 day, `CONFIRMED` | `('tc_alice', 'A01', 1, 'CONFIRMED')` |
+| 3 | `tc_bob` reserves `A01` for the same day | refused with the message "The selected resource is already confirmed for that date." | 302 back to the page with exactly that message |
+| 4 | Read the stored reservations | unchanged: only the row of `tc_alice`; no row of `tc_bob` in any state | only `('tc_alice', 'A01', 1, 'CONFIRMED')` |
+| 5 | Repeat steps 1 to 4 after a reset | the same results | second run identical |
+
+Verdict: **PASS** (run 6 Dec 2026, twice with the same result).
+
+Database after the run, read with `psql` and not through the application:
+
+```
+ username | name | days_ahead |  status
+----------+------+------------+-----------
+ tc_alice | A01  |          1 | CONFIRMED
+```
+
+Not covered:
+
+- The SQL query shows only the final state, after TC-C08-02. The states in between were read by the script through the ORM.
+- Requests went through Django's test client inside the process, not through a browser and a network socket.
+- Two users pressing Reserve at the same moment is a separate test: [section 3](#3-concurrency-measurement).
+- Nothing here tests CR-01 itself. Its new tests are listed in the change card and are **planned**, not implemented and not verified.

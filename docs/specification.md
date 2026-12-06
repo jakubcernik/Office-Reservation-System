@@ -16,6 +16,7 @@ What the system must do: operations, reservation states and business rules. Curr
 8. [Activity diagrams](#8-activity-diagrams)
 9. [Known limits and open questions](#9-known-limits-and-open-questions)
 10. [Baseline history](#10-baseline-history)
+11. [Change request CR-01: booking horizon](#11-change-request-cr-01-booking-horizon)
 
 ## 1. Project frame
 
@@ -286,3 +287,83 @@ flowchart TD
 | **v0.4** | 6 Dec 2026 | Check-in (OP-06, BR-09), no-show release (`NO_SHOW`, BR-10), expiry by a scheduled job instead of on page load, e-mail notifications with retry (REQ-13), database guard for BR-08, owner check for confirm moved into the service. State model review: final state `COMPLETED`, drafts expire, past days are closed (BR-11), cancelling a desk cancels its parking, late booking counts as check-in. |
 
 The full Czech text of v0.1 to v0.3, including the impact analysis of the approval change, is in git tag `c08`, file `docs/intent-and-change.md`.
+
+## 11. Change request CR-01: booking horizon
+
+A controlled change (course step C08). **Status: proposed, not implemented.** Nothing in sections 1 to 10 has changed because of it.
+
+### Request
+
+| Item | Value |
+| --- | --- |
+| Source | Office Manager role, played by the team. To be confirmed by the team before the decision is final. |
+| Need | A desk booked weeks ahead "just in case" is blocked for everyone until 10:00 on that day. Colleagues who plan their week cannot use it. |
+| Before | commit `6bce0af`, specification v0.4, schema `reservations.0003`. Any day from today on can be reserved, with no upper limit. Shown by TC-C08-01 in [Evidence](evidence.md#10-change-request-cr-01-test-cases). |
+| New behaviour | A resource can be reserved at most 14 days ahead. |
+| In scope | The Reserve button, the JSON endpoint, confirming a draft. |
+| Out of scope | Other limits per role, a quota of reservations per user, a new date picker. Reservations that already exist beyond the limit stay valid. |
+
+### Acceptance conditions
+
+"Today" is the server date in Europe/Prague.
+
+| ID | Kind | Condition |
+| --- | --- | --- |
+| AC-01 | positive | A reservation for today up to today + 14 days succeeds when all other rules hold. |
+| AC-02 | negative | A reservation for today + 15 days or later is refused. Nothing is stored. The message says how far ahead booking is allowed. |
+| AC-03 | boundary | Exactly today + 14 is allowed. Exactly today + 15 is refused. |
+| AC-04 | regression | BR-02, BR-04, BR-08 and the past-day rule (BR-11) behave as before. |
+| AC-05 | existing data | A reservation made earlier for a day beyond the limit keeps its state. It can still be cancelled, approved, checked in and released. |
+| AC-06 | all entry points | A draft for a day beyond the limit cannot be created through the JSON endpoint and cannot be confirmed, however it was created. |
+
+### Impact
+
+Method: start from AC-02, find the owner of the decision (`create_draft` and `confirm_reservation` in `services/lifecycle.py`), then follow every caller and every other writer of `Reservation`.
+
+| Area | Impact and why | Verdict | Action | Proof when done |
+| --- | --- | --- | --- | --- |
+| Specification, rules | New rule BR-12; OP-01 and OP-03 get a new error | CHANGE | write BR-12, extend the two operations, baseline v0.5 | reviewed text |
+| State model | No new state and no new transition; only a new guard on create and confirm | NO IMPACT | – | state diagram unchanged |
+| Architecture, ownership | The service layer already owns the decision. Writers: Reserve page and JSON endpoint (both through `create_draft`), admin "add" (writes a `DRAFT` without the service). | CHECK | guard also in `confirm_reservation`, so a draft from admin cannot become an allocation | test for a far draft created directly in the database |
+| Detailed design | Contract of `confirm_reservation` and the decision table get one more failure | CHANGE | new decision DD-10, new table row | unit test |
+| Data, schema | No new column, no migration. Rows beyond the limit may exist. | CHECK | decide their fate: kept (AC-05) | test with a row stored beyond the limit |
+| Pages and JSON endpoint | The availability page still offers Reserve for far days; the user would only learn after the click | CHECK | hide the button or show the limit on the page | page test |
+| Approval | Approving a request does not apply the limit (AC-05) | CHECK | – | test: far request stored before the change can be approved |
+| Configuration | The limit should not be a number hidden in the code | CHANGE | setting `BOOKING_HORIZON_DAYS`, default 14, in the README table | test with a changed setting |
+| Existing tests | `test_quality_concurrency` books 30 to 60 days ahead, `test_walking_skeleton` books in 2099. Both would start failing. | CHANGE | move their dates inside the limit | whole suite on SQLite and PostgreSQL |
+| Scheduled jobs | They work with today and past days only | NO IMPACT | – | – |
+| Release, recovery | No migration; turning the limit off is one setting | NO IMPACT | – | – |
+| Users, operation | People who book far ahead today get a refusal | CHECK | announce the limit before release | note in the release record |
+
+### Options
+
+| Option | Meets the conditions? | Benefit | Cost and risk | How to verify |
+| --- | --- | --- | --- | --- |
+| **A: fixed horizon in the service** | yes | small change in one place; easy to explain; one setting turns it off | someone with a real long-term need (visitor, planned event) is blocked; needs a manager workaround later | boundary tests at +14 and +15; regression TC-C08-02 |
+| **B: quota of future desk reservations per user** (for example 10) | no: AC-02 and AC-03 are about days, and one desk can still be blocked two months ahead | fairer to heavy users | needs counting under concurrency, like BR-08; harder to explain | quota tests and a concurrency run |
+| **C: no code change** | no | free; check-in already frees unused desks | the desk is free only from 10:00 on the day, too late for planning; the need stays | TC-C08-01 keeps passing, which is the problem |
+
+Doing nothing leaves the need unanswered: the no-show release helps on the day, not during planning.
+
+### Decision
+
+| Item | Value |
+| --- | --- |
+| Proposal | **ACCEPT option A** |
+| Reason | It is the only option that meets AC-02 and AC-03, and the smallest one. |
+| Owner | not set |
+| Peer reviewer, challenged assumption | **not done yet** |
+| Date | proposed 6 Dec 2026 |
+
+The decision is not final until a classmate has reviewed it and the owner is named.
+
+### Hand-over to C09
+
+| Item | Content |
+| --- | --- |
+| Before | commit `6bce0af`; TC-C08-01 and TC-C08-02, both PASS |
+| Smallest change | guard in `create_draft` and `confirm_reservation`; setting `BOOKING_HORIZON_DAYS`; hint on the availability page; BR-12 and DD-10 in the documents |
+| New tests | +14 accepted, +15 refused and nothing stored (page and JSON endpoint); a far draft cannot be confirmed; a far reservation stored earlier can be cancelled and approved; a changed setting moves the boundary |
+| Regression | TC-C08-02; TC-C08-01 changes: step 2 must now be refused; whole suite on SQLite and PostgreSQL after moving the far dates |
+| State | **PLANNED**. Not implemented, not verified. |
+| Open | Is 14 days the right number? Should managers be exempt? Both need the stakeholder. |
