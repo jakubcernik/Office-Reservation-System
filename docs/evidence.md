@@ -18,7 +18,7 @@ What was actually run and measured, and what we did with each finding. A claim c
 
 ## 1. Current test result
 
-Run on 6 Dec 2026 on the working tree after tag `c08` (not committed yet).
+Run on 6 Dec 2026 on commit `09b79da`, the first commit after tag `c08`.
 
 | Run | Command | Result |
 | --- | --- | --- |
@@ -170,7 +170,7 @@ A review of the state diagram on 6 Dec 2026 found six gaps. All were closed the 
 Behaviour that changed on purpose:
 
 - Confirming someone else's reservation now ends with an error message and a redirect, the same as cancel. Before it was HTTP 403.
-- A request whose day is over keeps the state `PENDING_APPROVAL` until the nightly job runs. It is hidden from the approvals page and cannot be approved in the meantime.
+- A request whose day is over keeps the state `PENDING_APPROVAL` until the nightly job runs. It is hidden from the approvals page and cannot be approved or cancelled in the meantime.
 - Cancelling a confirmed desk now also cancels the owner's confirmed parking for that day.
 - A reservation whose day is over can no longer be cancelled.
 - Existing reservations cannot be edited in Django admin at all, not only their state. Changing the user, resource or day of a confirmed reservation would skip the same rules.
