@@ -21,7 +21,8 @@ class ApprovalViewTests(TestCase):
 
     def _create_request(self):
         return confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
     def test_approvals_page_lists_waiting_requests(self):

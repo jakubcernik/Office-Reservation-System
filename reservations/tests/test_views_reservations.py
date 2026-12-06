@@ -83,7 +83,8 @@ class AvailabilityActionViewTests(TestCase):
 
     def test_cancel_returns_to_the_availability_page(self):
         confirmed = confirm_reservation(
-            create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         response = self.client.post(
@@ -112,14 +113,14 @@ class ReservationPageRuleTests(TestCase):
         self.desk = Resource.objects.create(name="A12", resource_type=Resource.ResourceType.DESK)
         self.today = date.today()
 
-    # OP-03: "cizí rezervace → přístup odmítnut (403), stav beze změny"
-    def test_confirming_someone_elses_reservation_is_forbidden(self):
+    # OP-03: someone else's reservation is refused, state unchanged
+    def test_confirming_someone_elses_reservation_is_refused(self):
         draft = create_draft(user=self.owner, resource=self.desk, reservation_date=self.today)
         self.client.force_login(self.stranger)
 
-        response = self.client.post(reverse("reservations:confirm_reservation", args=[draft.pk]))
+        response = self.client.post(reverse("reservations:confirm_reservation", args=[draft.pk]), follow=True)
 
-        self.assertEqual(response.status_code, 403)
+        self.assertContains(response, "You can only confirm your own reservation.")
         draft.refresh_from_db()
         self.assertEqual(draft.status, Reservation.Status.DRAFT)
 

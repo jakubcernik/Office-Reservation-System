@@ -14,6 +14,7 @@ from ..services import (
     create_draft,
     decide_approval,
     expire_stale_approvals,
+    pending_approval_requests,
 )
 
 
@@ -35,14 +36,15 @@ class ApprovalTests(TestCase):
     def test_confirm_creates_a_request_instead_of_a_confirmation(self):
         draft = create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
 
-        requested = confirm_reservation(draft)
+        requested = confirm_reservation(draft, actor=draft.user)
 
         self.assertEqual(requested.status, Reservation.Status.PENDING_APPROVAL)
         self.assertIn(self.reserved_desk, available_resources_for_date(self.today))
 
     def test_manager_approves_the_request(self):
         request = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         approved = decide_approval(request, actor=self.manager, approve=True)
@@ -52,7 +54,8 @@ class ApprovalTests(TestCase):
 
     def test_manager_rejects_the_request(self):
         request = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         rejected = decide_approval(request, actor=self.manager, approve=False)
@@ -81,17 +84,20 @@ class ApprovalTests(TestCase):
             status=Reservation.Status.PENDING_APPROVAL,
         )
 
-        with self.assertRaises(ReservationError):
+        with self.assertRaisesMessage(ReservationError, "expired"):
             decide_approval(request, actor=self.manager, approve=True)
         request.refresh_from_db()
-        self.assertEqual(request.status, Reservation.Status.EXPIRED)
+        self.assertEqual(request.status, Reservation.Status.PENDING_APPROVAL)
+        self.assertNotIn(request, pending_approval_requests())
 
     def test_second_request_for_the_same_resource_and_day_cannot_be_approved(self):
         first = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
         second = confirm_reservation(
-            create_draft(user=self.other_user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.other_user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.other_user,
         )
         decide_approval(first, actor=self.manager, approve=True)
 
@@ -103,10 +109,12 @@ class ApprovalTests(TestCase):
     def test_approval_rechecks_the_parking_rule(self):
         desk = Resource.objects.create(name="A12", resource_type=Resource.ResourceType.DESK)
         desk_reservation = confirm_reservation(
-            create_draft(user=self.user, resource=desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=desk, reservation_date=self.today),
+            actor=self.user,
         )
         parking_request = confirm_reservation(
-            create_draft(user=self.user, resource=self.parking, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.parking, reservation_date=self.today),
+            actor=self.user,
         )
         self.assertEqual(parking_request.status, Reservation.Status.PENDING_APPROVAL)
         cancel_reservation(desk_reservation, actor=self.user)
@@ -118,7 +126,8 @@ class ApprovalTests(TestCase):
 
     def test_regular_user_cannot_decide_about_approval(self):
         request = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         with self.assertRaises(ReservationError):
@@ -129,7 +138,8 @@ class ApprovalTests(TestCase):
         member = get_user_model().objects.create_user(username="hana", password="password12345")
         member.groups.add(group)
         request = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         approved = decide_approval(request, actor=member, approve=True)
@@ -138,7 +148,8 @@ class ApprovalTests(TestCase):
 
     def test_owner_can_withdraw_a_pending_request(self):
         request = confirm_reservation(
-            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.reserved_desk, reservation_date=self.today),
+            actor=self.user,
         )
 
         withdrawn = cancel_reservation(request, actor=self.user)

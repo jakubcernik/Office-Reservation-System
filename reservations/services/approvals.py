@@ -1,24 +1,28 @@
 from django.db import transaction
 from django.db.models import QuerySet
+from django.utils import timezone
 
 from ..models import Reservation
 from .errors import ReservationError
-from .expiry import expire_stale_approvals
 from .lifecycle import allocate, lock_for_allocation, notify_after_commit
 from .permissions import user_can_approve
 from .rules import ensure_can_allocate
 
 
 def pending_approval_requests() -> QuerySet[Reservation]:
-    """Requests waiting for a decision, oldest reservation day first."""
-    expire_stale_approvals()
+    """Requests waiting for a decision, oldest reservation day first.
+
+    Requests whose day is over are left out even before the scheduled job
+    marks them EXPIRED (BR-06).
+    """
     return (
         Reservation.objects.select_related("resource", "user")
-        .filter(status=Reservation.Status.PENDING_APPROVAL)
+        .filter(status=Reservation.Status.PENDING_APPROVAL, reservation_date__gte=timezone.localdate())
         .order_by("reservation_date", "resource__name")
     )
 
 
+@transaction.atomic
 def decide_approval(reservation: Reservation, *, actor, approve: bool) -> Reservation:
     """Office manager decides about a request waiting for approval (OP-05).
 
@@ -28,19 +32,15 @@ def decide_approval(reservation: Reservation, *, actor, approve: bool) -> Reserv
     if not user_can_approve(actor):
         raise ReservationError("Only an office manager can decide about approval requests.")
 
-    # Expiry is bookkeeping, not part of the decision, so it runs outside the
-    # transaction below: a request that ran out of time has to stay expired even
-    # when the decision itself is refused.
-    expire_stale_approvals()
-    return _apply_approval_decision(reservation, approve=approve)
-
-
-@transaction.atomic
-def _apply_approval_decision(reservation: Reservation, *, approve: bool) -> Reservation:
     reservation = lock_for_allocation(reservation)
 
     if reservation.status != Reservation.Status.PENDING_APPROVAL:
         raise ReservationError("Only a reservation waiting for approval can be decided.")
+
+    # The scheduled job marks such requests EXPIRED; the decision must not
+    # depend on whether it already ran (BR-06).
+    if reservation.reservation_date < timezone.localdate():
+        raise ReservationError("This request has expired.")
 
     if not approve:
         reservation.status = Reservation.Status.REJECTED

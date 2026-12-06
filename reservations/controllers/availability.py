@@ -8,7 +8,6 @@ from ..services import (
     active_resources,
     available_resources_for_date,
     current_user_reservations,
-    expire_stale_approvals,
     floor_plan_spots,
 )
 from .forms import AvailabilityForm, ReservationCreationForm
@@ -16,9 +15,6 @@ from .forms import AvailabilityForm, ReservationCreationForm
 
 @login_required
 def availability(request: HttpRequest) -> HttpResponse:
-    # Requests that were never decided expire when their reservation day ends.
-    expire_stale_approvals()
-
     form = AvailabilityForm(request.GET or None)
     if form.is_valid():
         reservation_date = form.cleaned_data["reservation_date"]
@@ -40,6 +36,7 @@ def availability(request: HttpRequest) -> HttpResponse:
     context = {
         "date_form": form if form.is_valid() else AvailabilityForm(initial={"reservation_date": reservation_date}),
         "selected_date": reservation_date,
+        "today": timezone.localdate(),
         "available_resources": resources,
         "user_reservations": user_reservations,
         "floor_plan_spots": floor_plan_spots(

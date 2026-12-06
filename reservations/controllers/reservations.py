@@ -1,18 +1,19 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import HttpRequest, HttpResponse, HttpResponseForbidden, HttpResponseNotAllowed
+from django.http import HttpRequest, HttpResponse, HttpResponseNotAllowed
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from ..models import Reservation
 from ..services import (
     ReservationError,
     cancel_reservation,
+    check_in,
     confirm_reservation,
     create_reservation,
     current_user_reservations,
-    expire_stale_approvals,
 )
 from .forms import ReservationCreationForm
 
@@ -50,9 +51,12 @@ def create_reservation_view(request: HttpRequest) -> HttpResponse:
 
 @login_required
 def my_reservations(request: HttpRequest) -> HttpResponse:
-    expire_stale_approvals()
     reservations = current_user_reservations(request.user)
-    return render(request, "reservations/my_reservations.html", {"reservations": reservations})
+    return render(
+        request,
+        "reservations/my_reservations.html",
+        {"reservations": reservations, "today": timezone.localdate()},
+    )
 
 
 @login_required
@@ -61,11 +65,8 @@ def confirm_reservation_view(request: HttpRequest, pk: int) -> HttpResponse:
         return HttpResponseNotAllowed(["POST"])
 
     reservation = get_object_or_404(Reservation.objects.select_related("resource", "user"), pk=pk)
-    if reservation.user_id != request.user.id:
-        return HttpResponseForbidden("You can only confirm your own reservations.")
-
     try:
-        updated = confirm_reservation(reservation)
+        updated = confirm_reservation(reservation, actor=request.user)
         if updated.status == Reservation.Status.PENDING_APPROVAL:
             messages.success(request, "Reservation sent for approval.")
         else:
@@ -84,6 +85,20 @@ def cancel_reservation_view(request: HttpRequest, pk: int) -> HttpResponse:
     try:
         cancel_reservation(reservation, actor=request.user)
         messages.success(request, "Reservation cancelled.")
+    except ReservationError as exc:
+        messages.error(request, str(exc))
+    return _redirect_after_action(request, "reservations:my_reservations")
+
+
+@login_required
+def check_in_view(request: HttpRequest, pk: int) -> HttpResponse:
+    if request.method != "POST":
+        return HttpResponseNotAllowed(["POST"])
+
+    reservation = get_object_or_404(Reservation, pk=pk)
+    try:
+        check_in(reservation, actor=request.user)
+        messages.success(request, "Checked in.")
     except ReservationError as exc:
         messages.error(request, str(exc))
     return _redirect_after_action(request, "reservations:my_reservations")

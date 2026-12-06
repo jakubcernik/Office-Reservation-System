@@ -25,7 +25,7 @@ class ReservationServiceTests(TestCase):
 
     def test_create_and_confirm_desk_reservation(self):
         draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
-        confirmed = confirm_reservation(draft)
+        confirmed = confirm_reservation(draft, actor=draft.user)
 
         self.assertEqual(confirmed.status, Reservation.Status.CONFIRMED)
         self.assertTrue(
@@ -36,14 +36,14 @@ class ReservationServiceTests(TestCase):
         draft = create_draft(user=self.user, resource=self.parking, reservation_date=self.today)
 
         with self.assertRaises(ReservationError):
-            confirm_reservation(draft)
+            confirm_reservation(draft, actor=draft.user)
 
     def test_parking_can_be_confirmed_after_desk(self):
         desk_draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
-        confirm_reservation(desk_draft)
+        confirm_reservation(desk_draft, actor=desk_draft.user)
         parking_draft = create_draft(user=self.user, resource=self.parking, reservation_date=self.today)
 
-        confirmed_parking = confirm_reservation(parking_draft)
+        confirmed_parking = confirm_reservation(parking_draft, actor=parking_draft.user)
         self.assertEqual(confirmed_parking.status, Reservation.Status.CONFIRMED)
 
     def test_cannot_confirm_overlapping_resource(self):
@@ -56,13 +56,13 @@ class ReservationServiceTests(TestCase):
         draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.tomorrow)
 
         with self.assertRaises(ReservationError):
-            confirm_reservation(draft)
+            confirm_reservation(draft, actor=draft.user)
         confirmed.refresh_from_db()
         self.assertEqual(confirmed.status, Reservation.Status.CONFIRMED)
 
     def test_only_owner_can_cancel(self):
         draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
-        confirmed = confirm_reservation(draft)
+        confirmed = confirm_reservation(draft, actor=draft.user)
 
         with self.assertRaises(ReservationError):
             cancel_reservation(confirmed, actor=self.other_user)
@@ -150,6 +150,32 @@ class CreateReservationTests(TestCase):
         self.assertEqual(parking.status, Reservation.Status.CONFIRMED)
 
 
+class PastDayTests(TestCase):
+    """A day that is over cannot be booked, confirmed or cancelled."""
+
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(username="alice", password="password12345")
+        self.desk = Resource.objects.create(name="A01", resource_type=Resource.ResourceType.DESK)
+        self.yesterday = date.today() - timedelta(days=1)
+
+    def test_past_day_cannot_be_reserved(self):
+        with self.assertRaisesMessage(ReservationError, "already over"):
+            create_reservation(user=self.user, resource=self.desk, reservation_date=self.yesterday)
+        self.assertFalse(Reservation.objects.exists())
+
+    def test_past_reservation_cannot_be_confirmed_or_cancelled(self):
+        for status in (Reservation.Status.DRAFT, Reservation.Status.CONFIRMED):
+            reservation = Reservation.objects.create(
+                user=self.user, resource=self.desk, reservation_date=self.yesterday, status=status
+            )
+            for change in (confirm_reservation, cancel_reservation):
+                with self.subTest(status=status, change=change.__name__), self.assertRaises(ReservationError):
+                    change(reservation, actor=self.user)
+            reservation.refresh_from_db()
+            self.assertEqual(reservation.status, status)
+            reservation.delete()
+
+
 class CancellationTests(TestCase):
     def setUp(self):
         self.user = get_user_model().objects.create_user(username="alice", password="password12345")
@@ -165,7 +191,8 @@ class CancellationTests(TestCase):
 
     def test_cancelling_confirmed_frees_the_resource(self):
         confirmed = confirm_reservation(
-            create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.desk, reservation_date=self.today),
+            actor=self.user,
         )
         self.assertNotIn(self.desk, available_resources_for_date(self.today))
 
@@ -173,9 +200,21 @@ class CancellationTests(TestCase):
 
         self.assertIn(self.desk, available_resources_for_date(self.today))
 
+    def test_cancelling_the_desk_cancels_the_parking_of_that_day(self):
+        parking = Resource.objects.create(name="P01", resource_type=Resource.ResourceType.PARKING_SPOT)
+        desk_reservation = create_reservation(user=self.user, resource=self.desk, reservation_date=self.today)
+        parking_reservation = create_reservation(user=self.user, resource=parking, reservation_date=self.today)
+
+        cancel_reservation(desk_reservation, actor=self.user)
+
+        parking_reservation.refresh_from_db()
+        self.assertEqual(parking_reservation.status, Reservation.Status.CANCELLED)
+        self.assertIn(parking, available_resources_for_date(self.today))
+
     def test_already_cancelled_reservation_is_rejected(self):
         confirmed = confirm_reservation(
-            create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
+            create_draft(user=self.user, resource=self.desk, reservation_date=self.today),
+            actor=self.user,
         )
         cancel_reservation(confirmed, actor=self.user)
 

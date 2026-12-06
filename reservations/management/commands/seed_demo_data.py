@@ -116,11 +116,11 @@ class Command(BaseCommand):
 
         if not Reservation.objects.filter(user=user, resource=desk, reservation_date=today, status=Reservation.Status.CONFIRMED).exists():
             desk_draft = create_draft(user=user, resource=desk, reservation_date=today)
-            confirm_reservation(desk_draft)
+            confirm_reservation(desk_draft, actor=user)
 
         if not Reservation.objects.filter(user=user, resource=parking, reservation_date=today, status=Reservation.Status.CONFIRMED).exists():
             parking_draft = create_draft(user=user, resource=parking, reservation_date=today)
-            confirm_reservation(parking_draft)
+            confirm_reservation(parking_draft, actor=user)
 
         if not Reservation.objects.filter(user=user, resource=desk, reservation_date=tomorrow, status=Reservation.Status.DRAFT).exists():
             create_draft(user=user, resource=desk, reservation_date=tomorrow)

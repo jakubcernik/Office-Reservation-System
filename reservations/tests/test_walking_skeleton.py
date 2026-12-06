@@ -1,4 +1,4 @@
-"""CP1 walking skeleton check (README, "CP1 walking skeleton")."""
+"""CP1 walking skeleton check (docs/specification.md, OP-01)."""
 
 import json
 from datetime import date
@@ -22,18 +22,18 @@ class WalkingSkeletonReservationCreateTests(TestCase):
     def test_post_creates_reservation_and_returns_its_id(self):
         self.client.force_login(self.user)
 
-        response = self._post({"resource_id": self.desk.pk, "reservation_date": "2026-09-21"})
+        response = self._post({"resource_id": self.desk.pk, "reservation_date": "2099-09-21"})
 
         self.assertEqual(response.status_code, 201)
         reservation_id = response.json()["reservation_id"]
         reservation = Reservation.objects.get(pk=reservation_id)
         self.assertEqual(reservation.user, self.user)
         self.assertEqual(reservation.resource, self.desk)
-        self.assertEqual(reservation.reservation_date, date(2026, 9, 21))
+        self.assertEqual(reservation.reservation_date, date(2099, 9, 21))
         self.assertEqual(reservation.status, Reservation.Status.DRAFT)
 
     def test_anonymous_request_is_rejected(self):
-        response = self._post({"resource_id": self.desk.pk, "reservation_date": "2026-09-21"})
+        response = self._post({"resource_id": self.desk.pk, "reservation_date": "2099-09-21"})
 
         self.assertEqual(response.status_code, 401)
         self.assertFalse(Reservation.objects.exists())
@@ -43,8 +43,8 @@ class WalkingSkeletonReservationCreateTests(TestCase):
         self.desk.is_active = False
         self.desk.save()
         cases = {
-            "unknown resource": {"resource_id": 9999, "reservation_date": "2026-09-21"},
-            "inactive resource": {"resource_id": self.desk.pk, "reservation_date": "2026-09-21"},
+            "unknown resource": {"resource_id": 9999, "reservation_date": "2099-09-21"},
+            "inactive resource": {"resource_id": self.desk.pk, "reservation_date": "2099-09-21"},
             "invalid date": {"resource_id": self.desk.pk, "reservation_date": "2026-02-30"},
         }
         for name, body in cases.items():

@@ -13,5 +13,6 @@ urlpatterns = [
     path("reservations/create/", views.create_reservation_view, name="create_reservation"),
     path("reservations/<int:pk>/confirm/", views.confirm_reservation_view, name="confirm_reservation"),
     path("reservations/<int:pk>/cancel/", views.cancel_reservation_view, name="cancel_reservation"),
+    path("reservations/<int:pk>/check-in/", views.check_in_view, name="check_in"),
 ]
 

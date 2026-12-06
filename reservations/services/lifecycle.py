@@ -1,10 +1,15 @@
+from datetime import time
+
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from ..integrations.notifications import notify_reservation_event
 from ..models import Reservation, Resource
 from .errors import ReservationError
-from .expiry import expire_stale_approvals
 from .rules import ensure_can_allocate
+
+#: Local time by which a desk has to be checked in on its day (BR-10).
+CHECK_IN_DEADLINE = time(10, 0)
 
 #: States the owner may still withdraw (BR-03 in the C02 specification).
 CANCELLABLE_STATUSES = (
@@ -17,6 +22,7 @@ CANCELLABLE_STATUSES = (
 def create_draft(*, user, resource: Resource, reservation_date) -> Reservation:
     if not resource.is_active:
         raise ReservationError("Selected resource is not active.")
+    _ensure_day_is_not_over(reservation_date)
 
     return Reservation.objects.create(
         user=user,
@@ -34,12 +40,9 @@ def create_reservation(*, user, resource: Resource, reservation_date) -> Reserva
     the resource requires an approval decision (BR-05). Nothing is left in
     `DRAFT`, and a failed check leaves no reservation behind at all.
     """
-    # Expiry is bookkeeping, not part of this attempt: it is committed on its
-    # own, so a refused reservation does not roll it back (same as approvals).
-    expire_stale_approvals()
     with transaction.atomic():
         reservation = create_draft(user=user, resource=resource, reservation_date=reservation_date)
-        return confirm_reservation(reservation)
+        return confirm_reservation(reservation, actor=user)
 
 
 def lock_for_allocation(reservation: Reservation) -> Reservation:
@@ -59,19 +62,16 @@ def lock_for_allocation(reservation: Reservation) -> Reservation:
     )
 
 
-def confirm_reservation(reservation: Reservation) -> Reservation:
-    # Expiry runs outside the transaction below, so a refused confirmation
-    # does not roll it back (C02 evidence, finding 2).
-    expire_stale_approvals()
-    return _confirm(reservation)
-
-
 @transaction.atomic
-def _confirm(reservation: Reservation) -> Reservation:
+def confirm_reservation(reservation: Reservation, *, actor) -> Reservation:
     reservation = lock_for_allocation(reservation)
+
+    if reservation.user_id != actor.id:
+        raise ReservationError("You can only confirm your own reservation.")
 
     if reservation.status != Reservation.Status.DRAFT:
         raise ReservationError("Only draft reservations can be confirmed.")
+    _ensure_day_is_not_over(reservation.reservation_date)
 
     ensure_can_allocate(reservation)
 
@@ -89,14 +89,26 @@ def _confirm(reservation: Reservation) -> Reservation:
 
 
 def allocate(reservation: Reservation) -> None:
-    """Store the reservation as CONFIRMED; the DB index is the last guard of BR-02.
+    """Store the reservation as CONFIRMED; the DB indexes are the last guard of BR-02 and BR-08.
 
     Call inside a transaction, after ``ensure_can_allocate`` passed.
     """
     reservation.status = Reservation.Status.CONFIRMED
+    now = timezone.localtime()
+    if (
+        reservation.resource_type == Resource.ResourceType.DESK
+        and reservation.reservation_date == now.date()
+        and now.time() >= CHECK_IN_DEADLINE
+    ):
+        # Booking a desk for today after the deadline is the check-in; without
+        # this a released desk could be taken back and never released again.
+        reservation.checked_in_at = now
     try:
-        reservation.save(update_fields=["status", "updated_at"])
+        reservation.save(update_fields=["status", "checked_in_at", "updated_at"])
     except IntegrityError as exc:
+        # Both backends name the violated columns; only the BR-08 index contains user_id.
+        if "user_id" in str(exc):
+            raise ReservationError("You already have a desk reserved for that date.") from exc
         raise ReservationError("The selected resource is already confirmed for that date.") from exc
 
 
@@ -110,14 +122,8 @@ def notify_after_commit(action: str, reservation: Reservation) -> None:
     transaction.on_commit(lambda: notify_reservation_event(action, reservation))
 
 
-def cancel_reservation(reservation: Reservation, *, actor) -> Reservation:
-    # Expiry runs outside the transaction below, like in confirm and approve.
-    expire_stale_approvals()
-    return _cancel(reservation, actor=actor)
-
-
 @transaction.atomic
-def _cancel(reservation: Reservation, *, actor) -> Reservation:
+def cancel_reservation(reservation: Reservation, *, actor) -> Reservation:
     reservation = Reservation.objects.select_for_update().select_related("user").get(pk=reservation.pk)
 
     if reservation.user_id != actor.id:
@@ -125,8 +131,50 @@ def _cancel(reservation: Reservation, *, actor) -> Reservation:
 
     if reservation.status not in CANCELLABLE_STATUSES:
         raise ReservationError("Only a draft, pending or confirmed reservation can be cancelled.")
+    _ensure_day_is_not_over(reservation.reservation_date)
 
-    reservation.status = Reservation.Status.CANCELLED
-    reservation.save(update_fields=["status", "updated_at"])
-    notify_after_commit("cancelled", reservation)
+    cancelled = [reservation]
+    if (
+        reservation.status == Reservation.Status.CONFIRMED
+        and reservation.resource_type == Resource.ResourceType.DESK
+    ):
+        # Parking exists only next to a desk (BR-04), so it goes with it.
+        cancelled += Reservation.objects.select_for_update().filter(
+            user_id=reservation.user_id,
+            reservation_date=reservation.reservation_date,
+            resource_type=Resource.ResourceType.PARKING_SPOT,
+            status=Reservation.Status.CONFIRMED,
+        )
+    for item in cancelled:
+        item.status = Reservation.Status.CANCELLED
+        item.save(update_fields=["status", "updated_at"])
+        notify_after_commit("cancelled", item)
+    return reservation
+
+
+def _ensure_day_is_not_over(reservation_date) -> None:
+    if reservation_date < timezone.localdate():
+        raise ReservationError("That day is already over.")
+
+
+@transaction.atomic
+def check_in(reservation: Reservation, *, actor) -> Reservation:
+    """Owner confirms on the day that the desk is really used (OP-06, BR-09)."""
+    reservation = Reservation.objects.select_for_update().get(pk=reservation.pk)
+
+    if reservation.user_id != actor.id:
+        raise ReservationError("You can only check in to your own reservation.")
+
+    if (
+        reservation.status != Reservation.Status.CONFIRMED
+        or reservation.resource_type != Resource.ResourceType.DESK
+    ):
+        raise ReservationError("Only a confirmed desk reservation can be checked in.")
+
+    if reservation.reservation_date != timezone.localdate():
+        raise ReservationError("You can check in only on the day of the reservation.")
+
+    if reservation.checked_in_at is None:
+        reservation.checked_in_at = timezone.now()
+        reservation.save(update_fields=["checked_in_at"])
     return reservation

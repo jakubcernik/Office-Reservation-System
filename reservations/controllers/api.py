@@ -1,4 +1,4 @@
-"""CP1 walking skeleton: create a reservation through JSON (README, "CP1 walking skeleton")."""
+"""CP1 walking skeleton: create a reservation through JSON (docs/specification.md, OP-01)."""
 
 import json
 

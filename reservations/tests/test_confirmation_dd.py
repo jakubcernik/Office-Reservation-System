@@ -1,7 +1,7 @@
 """Unit/component tests derived from the C05 Detailed Design of Confirm Reservation.
 
-Each test names the DD decision it verifies (DD-x in ``docs/architecture-and-decisions.md``,
-section "C05 Detailed Design"). Behaviour already covered by older tests is not repeated
+Each test names the DD decision it verifies (DD-x in ``docs/detailed-design.md``,
+section "Design decisions"). Behaviour already covered by older tests is not repeated
 here; the DD test table in the docs points to those tests instead.
 """
 
@@ -13,7 +13,7 @@ from django.db import transaction
 from django.test import TestCase
 
 from ..models import Reservation, Resource
-from ..services import ReservationError, cancel_reservation, confirm_reservation, create_draft, ensure_can_allocate
+from ..services import ReservationError, confirm_reservation, create_draft, ensure_can_allocate
 from ..services.lifecycle import allocate
 
 
@@ -88,7 +88,7 @@ class ConfirmationDesignTests(TestCase):
         draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
 
         with self.assertRaisesMessage(ReservationError, "already confirmed"):
-            confirm_reservation(draft)
+            confirm_reservation(draft, actor=draft.user)
 
         draft.refresh_from_db()
         self.assertEqual(draft.status, Reservation.Status.DRAFT)
@@ -108,35 +108,11 @@ class ConfirmationDesignTests(TestCase):
                 )
 
                 with self.assertRaisesMessage(ReservationError, "Only draft"):
-                    confirm_reservation(reservation)
+                    confirm_reservation(reservation, actor=reservation.user)
 
                 reservation.refresh_from_db()
                 self.assertEqual(reservation.status, status)
                 reservation.delete()
-
-    # BR-06 / C02 evidence finding 2: expiry is bookkeeping and survives a refused change.
-    def test_expiry_survives_a_refused_confirmation_and_cancellation(self):
-        stale = Reservation.objects.create(
-            user=self.other_user,
-            resource=self.desk,
-            reservation_date=self.today - timedelta(days=1),
-            status=Reservation.Status.PENDING_APPROVAL,
-        )
-        rejected = Reservation.objects.create(
-            user=self.user, resource=self.desk, reservation_date=self.today, status=Reservation.Status.REJECTED
-        )
-
-        with self.assertRaises(ReservationError):
-            confirm_reservation(rejected)
-        stale.refresh_from_db()
-        self.assertEqual(stale.status, Reservation.Status.EXPIRED)
-
-        stale.status = Reservation.Status.PENDING_APPROVAL
-        stale.save()
-        with self.assertRaises(ReservationError):
-            cancel_reservation(rejected, actor=self.user)
-        stale.refresh_from_db()
-        self.assertEqual(stale.status, Reservation.Status.EXPIRED)
 
     # DD-5: when two confirmations race past the rule check, the DB index decides
     # and the loser gets the same ReservationError, not a database error.
@@ -152,13 +128,33 @@ class ConfirmationDesignTests(TestCase):
             Reservation.objects.filter(resource=self.desk, status=Reservation.Status.CONFIRMED).count(), 1
         )
 
+    # BR-08: the database refuses a second confirmed desk even when the rule check is skipped.
+    def test_allocate_turns_a_second_desk_into_a_reservation_error(self):
+        other_desk = Resource.objects.create(name="A02", resource_type=Resource.ResourceType.DESK)
+        self._confirmed(self.user, self.desk)
+        draft = create_draft(user=self.user, resource=other_desk, reservation_date=self.today)
+
+        with self.assertRaisesMessage(ReservationError, "already have a desk"):
+            with transaction.atomic():
+                allocate(draft)
+
+    # P1: the owner check lives in the service, not only in the controller.
+    def test_only_the_owner_can_confirm(self):
+        draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
+
+        with self.assertRaisesMessage(ReservationError, "your own reservation"):
+            confirm_reservation(draft, actor=self.other_user)
+
+        draft.refresh_from_db()
+        self.assertEqual(draft.status, Reservation.Status.DRAFT)
+
     # DD-6: the notification is sent only after the state change is committed.
     def test_notification_waits_for_the_commit(self):
         draft = create_draft(user=self.user, resource=self.desk, reservation_date=self.today)
 
         with mock.patch("reservations.services.lifecycle.notify_reservation_event") as notify:
             with self.captureOnCommitCallbacks(execute=False) as callbacks:
-                confirm_reservation(draft)
+                confirm_reservation(draft, actor=draft.user)
 
             notify.assert_not_called()
             for callback in callbacks:
@@ -175,7 +171,7 @@ class ConfirmationDesignTests(TestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 try:
                     with transaction.atomic():
-                        confirm_reservation(draft)
+                        confirm_reservation(draft, actor=draft.user)
                         raise RuntimeError("commit failed")
                 except RuntimeError:
                     pass
@@ -191,7 +187,7 @@ class ConfirmationDesignTests(TestCase):
         with mock.patch("reservations.integrations.notifications._send", side_effect=ConnectionError("down")):
             with self.assertLogs("reservations.integrations.notifications", level="ERROR"):
                 with self.captureOnCommitCallbacks(execute=True):
-                    confirm_reservation(draft)
+                    confirm_reservation(draft, actor=draft.user)
 
         draft.refresh_from_db()
         self.assertEqual(draft.status, Reservation.Status.CONFIRMED)

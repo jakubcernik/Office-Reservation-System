@@ -1,40 +1,56 @@
-"""Notification Integration — the boundary for reservation notifications.
+"""Notification Integration — the only place that sends reservation e-mails (RULE-2).
 
-This module is the only place that talks to the outside world about a
-reservation event (ADR-01 / G2 in ``docs/c03-architecture.md``). The
-reservation outcome must never depend on whether delivery succeeds, so a
-failure is logged and swallowed here and retry belongs to this boundary.
+The reservation outcome never depends on delivery: a failed send is logged,
+stored as ``FailedNotification`` and retried later by ``retry_failed_notifications``
+(run from the scheduled command).
 """
 
 import logging
 
-from ..models import Reservation
+from django.core.mail import send_mail
+
+from ..models import FailedNotification, Reservation
 
 logger = logging.getLogger(__name__)
 
+#: A notification that failed this many times is kept for inspection, not retried.
+MAX_ATTEMPTS = 5
+
 
 def notify_reservation_event(action: str, reservation: Reservation) -> bool:
-    """Deliver a reservation event best-effort.
+    """Send one reservation e-mail; on failure queue it for a retry.
 
-    Returns ``True`` when the event reached the transport and ``False`` when
-    delivery failed. Callers must ignore the result: a failed notification may
-    not change the reservation state.
+    Returns ``True`` when the e-mail was handed to the mail backend. Callers
+    must ignore the result: a failed notification may not change the reservation.
     """
     try:
         _send(action, reservation)
-    except Exception:
-        logger.exception(
-            "Notification delivery failed action=%s reservation id=%s",
-            action,
-            reservation.pk,
-        )
+    except Exception as exc:
+        logger.exception("Notification delivery failed action=%s reservation id=%s", action, reservation.pk)
+        FailedNotification.objects.create(reservation=reservation, action=action, last_error=str(exc))
         return False
     return True
 
 
+def retry_failed_notifications() -> int:
+    """Try every queued notification once more; return how many were delivered."""
+    delivered = 0
+    for failed in FailedNotification.objects.filter(attempts__lt=MAX_ATTEMPTS).select_related(
+        "reservation__user", "reservation__resource"
+    ):
+        try:
+            _send(failed.action, failed.reservation)
+        except Exception as exc:
+            failed.attempts += 1
+            failed.last_error = str(exc)
+            failed.save(update_fields=["attempts", "last_error", "updated_at"])
+            continue
+        failed.delete()
+        delivered += 1
+    return delivered
+
+
 def _send(action: str, reservation: Reservation) -> None:
-    # The real Notification Service is not wired up yet; local development
-    # writes the event to the log instead.
     logger.info(
         "%s reservation id=%s user=%s resource=%s date=%s status=%s",
         action,
@@ -43,4 +59,15 @@ def _send(action: str, reservation: Reservation) -> None:
         reservation.resource_id,
         reservation.reservation_date,
         reservation.status,
+    )
+    if not reservation.user.email:
+        return
+    send_mail(
+        subject=f"Reservation {action}: {reservation.resource} on {reservation.reservation_date}",
+        message=(
+            f"{reservation.resource}, {reservation.reservation_date}: {action}.\n"
+            f"Current status: {reservation.get_status_display()}."
+        ),
+        from_email=None,
+        recipient_list=[reservation.user.email],
     )

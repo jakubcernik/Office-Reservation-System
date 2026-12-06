@@ -1,6 +1,6 @@
 """C04 measurement: concurrent reservations of one resource (quality concern Q-1).
 
-Criterion (see "C04 — Quality & Measurement" in docs/evidence-and-evolution.md):
+Criterion (see "Concurrency measurement" in docs/evidence.md):
 in every one of ROUNDS rounds, ATTEMPTS users press Reserve for the same
 resource and day at the same moment (a barrier releases all threads at once).
 The round passes when exactly one reservation ends CONFIRMED, every other

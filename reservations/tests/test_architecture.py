@@ -5,7 +5,7 @@ RULE-1 (lifecycle ownership) is that check; RULE-2 (notification isolation)
 belongs to the same ADR-01 and is cheap to keep next to it. RULE-3 keeps the
 layers (controllers → services → models / integrations) from depending upwards.
 
-See ``docs/c03-architecture.md`` (ADR-01, G2, L2) and ``docs/architecture-and-decisions.md``.
+See ``docs/architecture.md`` (ADR-01, "Layers and rules").
 """
 
 import ast

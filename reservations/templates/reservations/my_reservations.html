@@ -32,14 +32,27 @@
                         {% if reservation.status == 'PENDING_APPROVAL' %}
                             <p class="hint">Waiting for an office manager.</p>
                         {% endif %}
+                        {% if reservation.status == 'CONFIRMED' and reservation.resource_type == 'DESK' and reservation.reservation_date == today %}
+                            {% if reservation.checked_in_at %}
+                                <p class="hint">Checked in.</p>
+                            {% else %}
+                                <p class="hint">Check in by 10:00 to keep the desk.</p>
+                            {% endif %}
+                        {% endif %}
                     </div>
                     <div class="actions">
-                        {% if reservation.status == 'DRAFT' or reservation.status == 'PENDING_APPROVAL' or reservation.status == 'CONFIRMED' %}
+                        {% if reservation.status == 'CONFIRMED' and reservation.resource_type == 'DESK' and reservation.reservation_date == today and not reservation.checked_in_at %}
+                            <form method="post" action="{% url 'reservations:check_in' reservation.pk %}" class="inline-form">
+                                {% csrf_token %}
+                                <button type="submit">Check in</button>
+                            </form>
+                        {% endif %}
+                        {% if reservation.reservation_date >= today %}{% if reservation.status == 'DRAFT' or reservation.status == 'PENDING_APPROVAL' or reservation.status == 'CONFIRMED' %}
                             <form method="post" action="{% url 'reservations:cancel_reservation' reservation.pk %}" class="inline-form">
                                 {% csrf_token %}
                                 <button type="submit" class="btn-secondary">{% if reservation.status == 'PENDING_APPROVAL' %}Withdraw request{% else %}Cancel{% endif %}</button>
                             </form>
-                        {% endif %}
+                        {% endif %}{% endif %}
                         {% if reservation.status == 'DRAFT' %}
                             <form method="post" action="{% url 'reservations:confirm_reservation' reservation.pk %}" class="inline-form">
                                 {% csrf_token %}

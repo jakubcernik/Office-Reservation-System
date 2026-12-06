@@ -862,7 +862,9 @@ button[value="reject"]:hover {
   background: var(--danger-soft);
 }
 
-.badge.expired {
+.badge.expired,
+.badge.no_show,
+.badge.completed {
   color: var(--muted);
   background: var(--surface-sunk);
 }
