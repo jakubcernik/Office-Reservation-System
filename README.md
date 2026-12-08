@@ -163,7 +163,7 @@ macOS / Linux:
 .venv/bin/python scripts/verify_release.py
 ```
 
-The script runs Django system checks, verifies there are no uncommitted model migrations, executes the full test suite against its isolated SQLite test database, migrates a separate temporary SQLite database, starts the real Django HTTP server, and requests `/`. The temporary smoke database is removed afterwards. It does not use `.env`, a shared database, credentials, or SMTP. GitHub Actions runs the same script on pushes and pull requests (`.github/workflows/ci.yml`); see the [C09 release record](docs/evidence-and-evolution.md#c09-integration-ci-and-release-record) for the observed local result and the limits of the current CI evidence.
+The script runs Django system checks, verifies there are no uncommitted model migrations, executes the full test suite against its isolated SQLite test database, migrates a separate temporary SQLite database, starts the real Django HTTP server, and requests `/`. The temporary smoke database is removed afterwards. It does not use `.env`, a shared database, credentials, or SMTP. GitHub Actions runs the same script on pushes and pull requests (`.github/workflows/ci.yml`); see the [C09 release record](docs/evidence-and-evolution.md#c09--integration-ci-and-release-record) for the observed local result and the limits of the current CI evidence.
 
 ## Project layout
 
@@ -198,10 +198,10 @@ The project is coursework for SWI. Where each part lives:
 | C07 Risks | [Risks and plan](docs/risks.md) |
 | C08 Controlled change | [Change card](docs/intent-and-change.md), [baseline and verification evidence](docs/evidence-and-evolution.md) |
 | C08 Status report | `docs/ORS_C08_Project_Status.pptx` (Czech, state on 1 Nov 2026) |
-| C09 Integration and release verification | [Release verification instructions](#release-verification), [CI and release evidence](docs/evidence-and-evolution.md#c09-integration-ci-and-release-record) |
-| C10 Operational scenarios | [Operational evidence](docs/evidence-and-evolution.md#c10-local-operational-scenarios) |
+| C09 Integration and release verification | [Release verification instructions](#release-verification), [CI and release evidence](docs/evidence-and-evolution.md#c09--integration-ci-and-release-record) |
+| C10 Operational scenarios | [Operational evidence](docs/evidence-and-evolution.md#c10--local-operational-scenarios) |
 | C11 Validation preparation | [Internal plan](docs/c11-validation-plan.md), [participant materials](docs/c11-participant-materials.md) |
-| C12 Validation | [Method A results and limitations](docs/evidence-and-evolution.md#c12-observed-user-tasks-method-a) |
+| C12 Validation | [Method A results and limitations](docs/evidence-and-evolution.md#c12--observed-user-tasks-method-a) |
 | CP1 walking skeleton | `POST /reservations`, `reservations/tests/test_walking_skeleton.py` |
 
 Assignment and templates from the course: `docs/SWI_C07_C08_Assignment_CZ_EN_FINAL.html`, `docs/SWI_C08_Project_Status_NEW_CLEAN.pptx`.
