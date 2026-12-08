@@ -116,7 +116,7 @@ The project is Django and has no separate compiled build artifact. `scripts/veri
 | C08-TC-02 | BR-02 conflict refusal preserves the existing confirmed row. | `python manage.py test`; dedicated baseline trace in TC-C08-02. | Only first user's confirmed row persists. | Baseline script observed this twice; full regression suite passes after CR-01. | PASS. |
 | C09-ALL | All tests actually run by the automation pass. | `.venv\Scripts\python.exe scripts\verify_release.py`, Python 3.13.2. | System check and migration check clean; full suite green; smoke works. | 104 tests, OK; 2 PostgreSQL-only concurrency tests skipped on SQLite; `manage.py check` clean; `makemigrations --check --dry-run` reported no changes; migration and HTTP smoke passed. | PASS, exit code 0. |
 
-The automated command's output was observed directly in the terminal during this run. No remote CI log exists yet because the workflow changes have not been pushed.
+The automated command's output was observed directly in the terminal during this run. At this original evidence capture, the workflow had not yet been pushed; the later hosted runs are recorded in the C09 follow-up below.
 
 Recorded output excerpt from the author-run clean clone (commit above):
 
@@ -137,11 +137,10 @@ The two skipped tests require PostgreSQL row locking; no PostgreSQL pass is infe
 
 ### Automation and reproducibility
 
-- Added `.github/workflows/ci.yml`, which runs on push and pull request with Python 3.13.2 and the locked dependencies, then invokes `scripts/verify_release.py`.
-- The GitHub repository currently has **zero workflows and zero workflow runs**; the workflow was added locally and **NOT RUN on GitHub** because this branch was not pushed. Local script execution is not being described as a hosted CI run.
+- Added `.github/workflows/ci.yml`, which runs on push and pull request with locked dependencies, then invokes `scripts/verify_release.py`. Its first published version requested Python 3.13.2; the C09 follow-up records the runner failure and correction to Python 3.13.
 - A one-command local check is documented in README: install `requirements-lock.txt`, then run `python scripts/verify_release.py`.
 - A fresh clone was created at `%TEMP%\ors-c09-clean-263f2f8`, checked out exact commit `263f2f83185208894bad976c5ed80fd76bd5e534`, given a new Python 3.13.2 virtual environment, and installed only from `requirements-lock.txt`. `scripts\verify_release.py` then passed: 104 tests (2 PostgreSQL-only skips), migrations, checks, and HTTP 200 smoke; command exit code 0. This verifies clean-checkout reproduction by the author, **not** by a second team member.
-- The lock pins the environment used for local verification; GitHub runner availability and installation from the lock remain unverified until the workflow runs.
+- The hosted follow-up below confirms installation from the lock on the GitHub Ubuntu 26.04 runner using Python 3.13.18.
 
 ### Review, artifact, recovery, and decision
 
@@ -149,9 +148,42 @@ The two skipped tests require PostgreSQL row locking; no PostgreSQL pass is infe
 | --- | --- |
 | Code review | **NOT DONE** by another team member. Automated tests are not a substitute. |
 | Clean checkout | Author's fresh clone PASS as recorded above; the required independent teammate reproduction is **BLOCKED** until a teammate runs the README command and records their actual result. |
-| CI | Workflow configured; hosted run **NOT RUN**. Push a branch/PR and inspect the Actions result. |
+| CI | Hosted run **PASS** on commit `6e4d295`; see the C09 CI follow-up below. |
 | Artifact identity | C09 source/tooling commit: `263f2f83185208894bad976c5ed80fd76bd5e534`; tested in the author clone. Django has no compiled build artifact. No source archive or RC tag is issued while the review gate is open. |
 | Schema / migration | Reservation schema remains at `0003`; no new migration. |
 | Rollback | Reverting the application change needs no schema rollback. Reservations already made while the horizon is active remain valid records; restoring code does not delete or rewrite them. |
-| Known limitations | Two concurrency tests were skipped on SQLite; no post-change PostgreSQL/Supabase run, hosted CI run, SMTP test, deployment, or human review is claimed. |
-| Release decision | **HOLD** — owner: project team / release owner not assigned. Reasons: C08 decision not independently reviewed; teammate clean checkout not performed; hosted workflow not run. Reconsider after those evidence items are completed and the 14-day policy is confirmed. |
+| Known limitations | Two concurrency tests were skipped on SQLite; no post-change PostgreSQL/Supabase run, SMTP test, deployment, or human review is claimed. |
+| Release decision | **HOLD** — owner: project team / release owner not assigned. Reasons: C08 decision not independently reviewed; teammate clean checkout not performed; 14-day policy not confirmed. Reconsider after those evidence items are completed. |
+
+### C09 CI follow-up — 2026-12-08
+
+| Event | Observed result |
+| --- | --- |
+| Initial hosted run | [Run 48117960674](https://github.com/jakubcernik/Office-Reservation-System/actions/runs/48117960674), commit `64631fe`: failed at `actions/setup-python@v5` because Python `3.13.2` was unavailable for Ubuntu 26.04. |
+| Correction | Commit `6e4d295` changed the workflow request to Python `3.13`, allowing setup-python to select an available patch release. |
+| Hosted rerun | [Run 48118927724](https://github.com/jakubcernik/Office-Reservation-System/actions/runs/48118927724), commit `6e4d295`: **PASS** on Ubuntu 26.04 with Python 3.13.18; dependency installation, checks, all 104 tests (2 PostgreSQL-only skips), migrations, and HTTP smoke (200) passed. |
+
+## C10 — Local operational scenarios
+
+**Tested commit:** `6e4d2953003f8e613822844e662aaa453d828165`.
+
+**Isolation/data:** temporary SQLite database under `%TEMP%\ors-operational-20261208-6e4d295`; three synthetic users and desks `OPS-A`, `OPS-B`, `OPS-C`; dates 2026-12-09 and 2026-12-10. No project or shared database was used. Expected results below were the assertions set before each operation.
+
+| Situation | Expected before run → actual result | Verification | Logs / is a log needed? |
+| --- | --- | --- | --- |
+| Successful confirmation | Confirm Alice's draft for `OPS-A` on 2026-12-09; POST redirects, page says confirmed, row becomes `CONFIRMED` → **PASS**; POST `/reservations/2/confirm/` returned 302, redirected page 200 with “Reservation confirmed.” | Independent ORM read: row 2 = `CONFIRMED`. | Runserver access log showed the POST and 302, not the database state. No success-event log is required for correctness; persistence was checked separately. |
+| Collision refusal | Confirm Carol's draft for occupied `OPS-B` on 2026-12-09; show the domain message, preserve Bob's confirmation, keep Carol's draft → **PASS**; redirected page showed “already confirmed for that date.” | ORM reads: row 1 (Bob) stayed `CONFIRMED`; row 3 (Carol) stayed `DRAFT`. | Access log showed the POST/302; no error log was emitted for the expected domain refusal. This is appropriate absent a separate audit requirement; the response and state check are sufficient. |
+| Database fault and recovery | Make only the isolated test process's SQLite path unopenable, then attempt to confirm Alice's `OPS-C` draft; expect HTTP 500 and no reservation mutation → **PASS**; response was 500. The failure occurred while loading the database-backed session, before the reservation view/service or transaction ran. | Restored the valid test DB configuration and re-read rows: row 4 remained `DRAFT`, row 2 remained `CONFIRMED`. The draft was retried only after this check. | `django.request` logged timestamp `2026-12-08 18:38:25,971`, path `/reservations/4/confirm/`, and `django.db.utils.OperationalError: unable to open database file`; traceback locates it in session loading/authentication. This gives time, component/operation, error type, and 500 response. |
+| Restart | Stop and start the healthy local server against the same DB; expect the earlier confirmation to persist and a new operation to succeed → **PASS**. After restart the login page returned 200 and confirming row 4 redirected with 302; final page returned 200 with “Reservation confirmed.” | Fresh ORM read before retry: row 2 `CONFIRMED`, row 4 `DRAFT`; after the request row 4 was `CONFIRMED`. Final rows: Bob/OPS-B/Dec 9 `CONFIRMED`; Alice/OPS-A/Dec 9 `CONFIRMED`; Carol/OPS-B/Dec 9 `DRAFT`; Alice/OPS-C/Dec 10 `CONFIRMED`. | Access output recorded login and POST/302/GET 200 at `18:39:26`. No explicit durable application start/stop event appeared; readiness was verified by HTTP 200. Process lifecycle should be captured by a service supervisor if durable start/stop auditing is needed. |
+
+Relevant log excerpts only:
+
+```text
+[08/Dec/2026 18:38:25] "POST /reservations/2/confirm/ HTTP/1.1" 302 0
+[08/Dec/2026 18:38:25] "POST /reservations/3/confirm/ HTTP/1.1" 302 0
+2026-12-08 18:38:25,971 ERROR django.request Internal Server Error: /reservations/4/confirm/
+django.db.utils.OperationalError: unable to open database file
+[08/Dec/2026 18:39:26] "POST /reservations/4/confirm/ HTTP/1.1" 302 0
+```
+
+**Conclusion:** expected access requests and normal domain refusals need not be error logs; an audit trail would be a separate policy. The database failure was diagnosed from the timestamped Django error and traceback, while reservation states were established by database reads, not inferred from logs. The development server's observed request output is transient console output, not a retained log file. The temporary test database and synthetic data were removed after recording these results.
