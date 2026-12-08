@@ -20,7 +20,7 @@ A Django web application for booking office desks and parking spots by the day.
 - Books a resource with one click. Some resources need approval by an office manager.
 - Lets the owner cancel a reservation and check in on the day.
 - Releases desks nobody checked in to by 10:00.
-- Sends an e-mail for every change of a reservation.
+- Attempts an e-mail notification for each reservation change when the owner has an e-mail address; delivery depends on mail configuration.
 
 Main rules: one user per resource and day, one desk per user and day, parking only with a desk.
 
@@ -34,10 +34,11 @@ Main rules: one user per resource and day, one desk per user and day, parking on
 | [Evidence](docs/evidence.md) | what was tested and measured |
 | [Risks and plan](docs/risks.md) | what can go wrong and what is still open |
 | [C08 change card](docs/intent-and-change.md) | why the booking horizon changed and what it affects |
-| [C08/C09 evidence](docs/evidence-and-evolution.md) | baseline, verification, and release decision |
+| [Change and validation evidence (C08–C12)](docs/evidence-and-evolution.md) | baseline, CI/release decision, operational checks, and C12 results |
+| [C11 validation plan](docs/c11-validation-plan.md) and [participant cards](docs/c11-participant-materials.md) | the four prepared methods and handout-only prompts |
 | Assessments: [of our project](docs/assessments/c06-our-project-by-edugrid.md), [written by us](docs/assessments/c06-rent-a-partner-by-us.md) | what the C06 peer reviews found |
 
-The same documents as a web page: open `docs/index.html` through a web server, for example `python -m http.server` in the repository root and then `http://127.0.0.1:8000/docs/`.
+The same documents as a web page: open `docs/index.html` through a web server, for example `python -m http.server` in the repository root and then `http://127.0.0.1:8000/docs/`. The page loads its Markdown renderer from jsDelivr, so internet access is needed to render the documents.
 
 ## Requirements
 
@@ -61,7 +62,8 @@ python manage.py runserver
 Windows:
 
 ```powershell
-.\scripts\first-run.ps1    # first time: venv, packages, migrations, superuser
+.\scripts\first-run.ps1    # first time: venv, packages, migrations, optional superuser
+.\.venv\Scripts\python.exe manage.py seed_demo_data
 .\scripts\run.ps1          # every next start
 ```
 
@@ -119,7 +121,7 @@ python manage.py run_scheduled_jobs
 | Complete past days | used reservations of past days become `COMPLETED` |
 | Retry e-mails | e-mails that failed are sent again, 5 attempts in total |
 
-The command is safe to run at any time and as often as you like. Run it at least after midnight and at 10:00 (server time zone Europe/Prague):
+The state-maintenance jobs can be rerun; each invocation also retries queued e-mails once. A failed message stops after 5 total send attempts, so do not run the command in a tight loop to monitor mail failures. Schedule it after midnight and at 10:00 (server time zone Europe/Prague):
 
 ```cron
 5 0 * * *  cd /path/to/project && .venv/bin/python manage.py run_scheduled_jobs >> jobs.log 2>&1
@@ -196,6 +198,10 @@ The project is coursework for SWI. Where each part lives:
 | C07 Risks | [Risks and plan](docs/risks.md) |
 | C08 Controlled change | [Change card](docs/intent-and-change.md), [baseline and verification evidence](docs/evidence-and-evolution.md) |
 | C08 Status report | `docs/ORS_C08_Project_Status.pptx` (Czech, state on 1 Nov 2026) |
+| C09 Integration and release verification | [Release verification instructions](#release-verification), [CI and release evidence](docs/evidence-and-evolution.md#c09-integration-ci-and-release-record) |
+| C10 Operational scenarios | [Operational evidence](docs/evidence-and-evolution.md#c10-local-operational-scenarios) |
+| C11 Validation preparation | [Internal plan](docs/c11-validation-plan.md), [participant materials](docs/c11-participant-materials.md) |
+| C12 Validation | [Method A results and limitations](docs/evidence-and-evolution.md#c12-observed-user-tasks-method-a) |
 | CP1 walking skeleton | `POST /reservations`, `reservations/tests/test_walking_skeleton.py` |
 
 Assignment and templates from the course: `docs/SWI_C07_C08_Assignment_CZ_EN_FINAL.html`, `docs/SWI_C08_Project_Status_NEW_CLEAN.pptx`.

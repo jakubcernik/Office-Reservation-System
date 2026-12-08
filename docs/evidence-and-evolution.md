@@ -1,4 +1,4 @@
-# C08 — Baseline, Test Cases, and Change Evidence
+# Change, release, and validation evidence (C08–C12)
 
 This record separates the observed baseline from the post-change result. Expected outcomes are derived from the accepted rules, not copied from the program's output.
 

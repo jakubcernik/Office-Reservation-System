@@ -210,7 +210,7 @@ Form: [assessments/c06-our-project-by-edugrid.md](assessments/c06-our-project-by
 - The December changes were not run against the Supabase database. Migration `0003` adds a unique index; it fails if the data already holds two confirmed desks of one user on one day. Check before deploying; the query is in [Risks](risks.md#before-deploying-migration-0003).
 - Real SMTP delivery was not tested. Tests use Django's in-memory mail backend.
 - No test runs the scheduled command through real cron.
-- In a browser only one path was clicked through (reserve a desk, check in, see it on My reservations; SQLite, 6 Dec 2026). The other pages are covered by tests only.
+- At the C08 evidence snapshot, one browser path had been clicked through (reserve a desk, check in, see it on My reservations; SQLite, 6 Dec 2026). A later C12 report records reserve/cancel tasks with an external participant; see [C12 evidence](evidence-and-evolution.md#c12-observed-user-tasks-method-a). Exact timings, verbatim observations, and raw state output were not supplied for that report. Other pages are covered by tests only.
 
 ## 9. Tags
 

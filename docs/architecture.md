@@ -1,6 +1,6 @@
 # Architecture
 
-How the system is built, who owns what, and why. Valid for specification baseline v0.4.
+How the system is built, who owns what, and why. The architecture baseline is v0.4; it was checked against specification v0.5, and the booking-horizon change added no architecture-level change.
 
 **Docs:** [README](../README.md) · [Specification](specification.md) · Architecture · [Detailed design](detailed-design.md) · [Evidence](evidence.md) · [Risks and plan](risks.md)
 

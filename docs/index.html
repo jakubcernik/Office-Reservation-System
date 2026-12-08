@@ -110,7 +110,7 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
     <div class="grid steps">
         <div class="card step"><h3>Pick a day</h3><p>You see a floor plan with free desks and parking spots.</p></div>
         <div class="card step"><h3>Reserve with one click</h3><p>The desk is yours at once. A few special places first need a yes from the office manager.</p></div>
-        <div class="card step"><h3>Check in by 10:00</h3><p>On the day, press <em>Check in</em>. It shows you really came.</p></div>
+        <div class="card step"><h3>Check in by 10:00</h3><p>On the day, press <em>Check in</em> to record your check-in.</p></div>
         <div class="card step"><h3>Cancel if plans change</h3><p>The desk goes back to the others straight away.</p></div>
     </div>
 
@@ -122,7 +122,7 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         <li><strong>Some places need approval.</strong> The office manager says yes or no. If nobody decides by the end of that day, the request expires.</li>
         <li><strong>No check-in, no desk.</strong> A desk without check-in is released at 10:00, together with your parking spot for that day. Cancelling the desk cancels the parking too.</li>
         <li><strong>Yesterday is closed.</strong> A day that is over cannot be booked or changed.</li>
-        <li><strong>You always get an e-mail</strong> when something happens to your reservation.</li>
+        <li><strong>E-mail notice:</strong> when your account has an e-mail address, the system attempts a message for each reservation change. Delivery depends on mail configuration; failed sends are retried.</li>
     </ul>
 
     <h2>What a reservation can look like</h2>
@@ -144,8 +144,12 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         <a class="card" href="#/evidence.md"><h3>Evidence</h3><p>I want to see what was tested and measured.</p></a>
         <a class="card" href="#/risks.md"><h3>Risks and plan</h3><p>I want to know what can go wrong and what is still open.</p></a>
         <a class="card" href="#/intent-and-change.md"><h3>C08 change card</h3><p>Why the booking horizon changed and what it affects.</p></a>
-        <a class="card" href="#/evidence-and-evolution.md"><h3>C08 evidence</h3><p>Baseline test cases, actual results and verification.</p></a>
-        <a class="card" href="#/evidence-and-evolution.md#c09-integration-ci-and-release-record"><h3>C09 release record</h3><p>Automated checks, integration smoke and release decision.</p></a>
+        <a class="card" href="#/evidence-and-evolution.md"><h3>Change and validation evidence</h3><p>C08–C12 baselines, operational checks, and validation results.</p></a>
+        <a class="card" href="#/evidence-and-evolution.md@c09-integration-ci-and-release-record"><h3>C09 release record</h3><p>Automated checks, integration smoke and release decision.</p></a>
+        <a class="card" href="#/evidence-and-evolution.md@c10-local-operational-scenarios"><h3>C10 operational scenarios</h3><p>Observed reservation operations, database states and logs.</p></a>
+        <a class="card" href="#/c11-validation-plan.md"><h3>C11 validation plan</h3><p>The internal protocols for methods A–D.</p></a>
+        <a class="card" href="#/c11-participant-materials.md"><h3>C11 participant cards</h3><p>Handout-only prompts, separated from internal criteria.</p></a>
+        <a class="card" href="#/evidence-and-evolution.md@c12-observed-user-tasks-method-a"><h3>C12 validation</h3><p>Method A results, evidence source and limitations.</p></a>
         <a class="card" href="#/assessments/c06-our-project-by-edugrid.md"><h3>Assessment of our project</h3><p>What another team found when they reviewed us.</p></a>
         <a class="card" href="#/assessments/c06-rent-a-partner-by-us.md"><h3>Assessment we wrote</h3><p>What we found when we reviewed another team.</p></a>
     </div>
@@ -155,10 +159,12 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         <li><span class="pill ok">done</span> Booking, availability, approval, cancelling</li>
         <li><span class="pill ok">done</span> Configurable 14-day booking horizon; existing reservations preserved</li>
         <li><span class="pill ok">done</span> Check-in and release of unused desks at 10:00</li>
-        <li><span class="pill ok">done</span> E-mail for every change, sent again when it fails</li>
+        <li><span class="pill ok">done</span> E-mail attempted for each change when an address is set; failed sends are retried</li>
         <li><span class="pill ok">done</span> Requests expire at night without anyone opening a page</li>
         <li><span class="pill ok">done</span> Rules cannot be bypassed in the admin pages</li>
         <li><span class="pill ok">done</span> Booking-horizon and regression tests pass on SQLite</li>
+        <li><span class="pill ok">done</span> C11 validation plans A–D prepared</li>
+        <li><span class="pill ok">done</span> C12 Method A run with external proxy P1; evidence limits recorded</li>
         <li><span class="pill open">open</span> Independent peer review and office-manager confirmation of the 14-day policy</li>
         <li><span class="pill open">open</span> The "many people click at once" test has not been run on the production database service (Supabase)</li>
     </ul>
@@ -192,7 +198,9 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         ["detailed-design.md", "Detailed design"],
         ["evidence.md", "Evidence"],
         ["intent-and-change.md", "C08 change card"],
-        ["evidence-and-evolution.md", "C08 evidence"],
+        ["evidence-and-evolution.md", "C08–C12 evidence"],
+        ["c11-validation-plan.md", "C11 validation plan"],
+        ["c11-participant-materials.md", "C11 participant cards"],
         ["risks.md", "Risks and plan"]
     ];
     var base = new URL(".", location.href);
@@ -214,7 +222,7 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
 
     // Same ids as GitHub gives headings, so the links inside the .md files work in both places.
     function slug(text) {
-        return text.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ /g, "-");
+        return text.trim().toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, "").replace(/ +/g, "-");
     }
 
     function route() {

@@ -90,7 +90,7 @@ All operations need a logged-in user.
 - **Trigger:** **Reserve** button, `POST /reservations/create/`.
 - **REQ-01:** The system creates a reservation for an existing active resource and a valid date.
 - A new reservation may be for today through `BOOKING_HORIZON_DAYS` days ahead (BR-12).
-- **Result:** create and confirm (OP-03) run in one transaction. The reservation ends `CONFIRMED`, or `PENDING_APPROVAL` when the resource needs approval.
+- **Result:** create and confirm (OP-03) run in one transaction. The reservation ends `CONFIRMED`, or `PENDING_APPROVAL` when the resource needs approval. Notification attempts follow REQ-13.
 - **Errors:** unknown or inactive resource, invalid date, a day that is over, beyond the booking horizon, or any OP-03 rule fails. Nothing is stored.
 - **Code:** `services/lifecycle.py` `create_reservation`, `create_draft`.
 
@@ -113,7 +113,7 @@ A plain `DRAFT` can still be created through the JSON endpoint `POST /reservatio
 - **REQ-04:** When confirmations conflict at the same moment, at most one becomes `CONFIRMED`.
 - **REQ-05:** Parking is confirmed only when the same user has a confirmed desk on the same day.
 - **Preconditions:** the reservation is `DRAFT`; the caller is the owner; the day is today or later and no more than `BOOKING_HORIZON_DAYS` ahead.
-- **Result:** `CONFIRMED` or `PENDING_APPROVAL`; the owner gets an e-mail. A desk confirmed for today after the deadline is checked in at once (BR-10).
+- **Result:** `CONFIRMED` or `PENDING_APPROVAL`; notification attempts follow REQ-13. A desk confirmed for today after the deadline is checked in at once (BR-10).
 - **Errors:** not the owner, not a draft, day is over, beyond the booking horizon, inactive resource, resource taken (BR-02), second desk that day (BR-08), parking without a desk (BR-04). On a failed confirmation the state does not change.
 - **Rules:** BR-02, BR-04, BR-05, BR-08, BR-12.
 - **Code:** `services/lifecycle.py` `confirm_reservation`, `services/rules.py` `ensure_can_allocate`.
@@ -123,7 +123,7 @@ A plain `DRAFT` can still be created through the JSON endpoint `POST /reservatio
 - **Goal:** the owner gives up a reservation and frees the resource.
 - **Trigger:** **Cancel** or **Withdraw request**, `POST /reservations/<id>/cancel/`.
 - **REQ-06:** The system cancels the owner's reservation in state `DRAFT`, `PENDING_APPROVAL` or `CONFIRMED`.
-- **Result:** `CANCELLED`. The row stays in the database. The owner gets an e-mail. Cancelling a confirmed desk also cancels the owner's confirmed parking for that day.
+- **Result:** `CANCELLED`. The row stays in the database. Notification attempts follow REQ-13. Cancelling a confirmed desk also cancels the owner's confirmed parking for that day.
 - **Errors:** not the owner, any other state (also a second cancel), or the day is over.
 - **Rules:** BR-03.
 - **Code:** `services/lifecycle.py` `cancel_reservation`.
@@ -136,7 +136,7 @@ A plain `DRAFT` can still be created through the JSON endpoint `POST /reservatio
 - **REQ-08:** On reject the request becomes `REJECTED`. This cannot be undone.
 - **REQ-10:** Only an office manager can decide. Others are refused.
 - **Preconditions:** the reservation is `PENDING_APPROVAL`; its day is today or later.
-- **Result:** `CONFIRMED` or `REJECTED`; the owner gets an e-mail.
+- **Result:** `CONFIRMED` or `REJECTED`; notification attempts follow REQ-13.
 - **Errors:** the rules fail (the request stays `PENDING_APPROVAL`), the day is over, another state, not a manager.
 - **Rules:** BR-05, BR-06, BR-07.
 - **Code:** `services/approvals.py` `decide_approval`.
@@ -156,10 +156,10 @@ One command runs all four jobs: `python manage.py run_scheduled_jobs`. Cron star
 
 | Job | Requirement | When to run | Code |
 | --- | --- | --- | --- |
-| Expire requests and drafts | **REQ-09:** A `PENDING_APPROVAL` request becomes `EXPIRED` once its day is over, and the owner gets an e-mail. A forgotten `DRAFT` expires the same way, without an e-mail. | shortly after midnight | `services/expiry.py` `expire_stale_approvals` |
-| Release no-shows | **REQ-12:** After the deadline, `CONFIRMED` desks without check-in become `NO_SHOW`, together with the same user's `CONFIRMED` parking for that day. The owner gets an e-mail. Days missed by an earlier run are caught up. | at 10:00 | `services/expiry.py` `release_no_shows` |
+| Expire requests and drafts | **REQ-09:** A `PENDING_APPROVAL` request becomes `EXPIRED` once its day is over; notification attempts follow REQ-13. A forgotten `DRAFT` expires the same way, without a notification. | shortly after midnight | `services/expiry.py` `expire_stale_approvals` |
+| Release no-shows | **REQ-12:** After the deadline, `CONFIRMED` desks without check-in become `NO_SHOW`, together with the same user's `CONFIRMED` parking for that day. Notification attempts follow REQ-13. Days missed by an earlier run are caught up. | at 10:00 | `services/expiry.py` `release_no_shows` |
 | Complete past days | **REQ-14:** A `CONFIRMED` reservation that was used becomes `COMPLETED` once its day is over. No e-mail. | shortly after midnight | `services/expiry.py` `complete_past_reservations` |
-| Retry e-mails | **REQ-13:** The owner gets an e-mail for every state change. A failed send never changes the reservation. It is tried again, 5 attempts in total. | every run | `integrations/notifications.py` `retry_failed_notifications` |
+| Retry e-mails | **REQ-13:** For each state change, attempt an e-mail through the configured backend when the owner has an e-mail address. A missing address creates no mail or retry record. A failed send never changes the reservation and is retried up to 5 total attempts. | every run | `integrations/notifications.py` `retry_failed_notifications` |
 
 ## 6. Business rules
 
@@ -235,7 +235,7 @@ flowchart TD
     F -->|no| G{Parking, and user<br/>has no desk that day?}
     G -->|yes| X
     G -->|no| H{Resource needs approval?}
-    H -->|yes| P[Store PENDING_APPROVAL] --> N[E-mail the owner] --> Z
+    H -->|yes| P[Store PENDING_APPROVAL] --> N[Attempt e-mail per REQ-13] --> Z
     H -->|no| I[Store CONFIRMED] --> J{Database indexes pass?}
     J -->|no| X
     J -->|yes| N
@@ -252,7 +252,7 @@ flowchart TD
     C -->|yes| D{Day is today or later?}
     D -->|no| X
     D -->|yes| E{Approve?}
-    E -->|no| R[Store REJECTED] --> N[E-mail the owner] --> Z
+    E -->|no| R[Store REJECTED] --> N[Attempt e-mail per REQ-13] --> Z
     E -->|yes| F{Same rule checks as OP-03 pass?}
     F -->|no| X
     F -->|yes| G[Store CONFIRMED] --> N
@@ -266,7 +266,7 @@ flowchart TD
     B -->|yes| C[Find CONFIRMED desks<br/>without check-in,<br/>for today and earlier days]
     B -->|no| C2[Find them for<br/>earlier days only] --> D
     C --> D[Add CONFIRMED parking of the<br/>same users and days]
-    D --> E[Store NO_SHOW for each] --> F[E-mail each owner] --> Z
+    D --> E[Store NO_SHOW for each] --> F[Attempt e-mail per REQ-13] --> Z
 ```
 
 ## 9. Known limits and open questions
