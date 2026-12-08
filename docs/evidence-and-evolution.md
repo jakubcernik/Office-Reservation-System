@@ -146,14 +146,15 @@ The two skipped tests require PostgreSQL row locking; no PostgreSQL pass is infe
 
 | Item | Status |
 | --- | --- |
-| Code review | **NOT DONE** by another team member. Automated tests are not a substitute. |
+| Documentation review | **PASS** — independent collaborator `ondaaak` approved PR #5, which changed this evidence document; details below. |
+| CR-01 implementation / C08 decision review | **NOT EVIDENCED** by PR #5: its only changed file was this documentation, not the application code or original change decision. Automated tests and documentation approval are not substitutes. |
 | Clean checkout | Author's fresh clone PASS as recorded above; the required independent teammate reproduction is **BLOCKED** until a teammate runs the README command and records their actual result. |
 | CI | Hosted run **PASS** on commit `6e4d295`; see the C09 CI follow-up below. |
 | Artifact identity | C09 source/tooling commit: `263f2f83185208894bad976c5ed80fd76bd5e534`; tested in the author clone. Django has no compiled build artifact. No source archive or RC tag is issued while the review gate is open. |
 | Schema / migration | Reservation schema remains at `0003`; no new migration. |
 | Rollback | Reverting the application change needs no schema rollback. Reservations already made while the horizon is active remain valid records; restoring code does not delete or rewrite them. |
-| Known limitations | Two concurrency tests were skipped on SQLite; no post-change PostgreSQL/Supabase run, SMTP test, deployment, or human review is claimed. |
-| Release decision | **HOLD** — owner: project team / release owner not assigned. Reasons: C08 decision not independently reviewed; teammate clean checkout not performed; 14-day policy not confirmed. Reconsider after those evidence items are completed. |
+| Known limitations | Two concurrency tests were skipped on SQLite; no post-change PostgreSQL/Supabase run, SMTP test, deployment, or human review of the CR-01 implementation/C08 decision is claimed. The documentation review is recorded below. |
+| Release decision | **HOLD** — owner: project team / release owner not assigned. Reasons: CR-01/C08 decision review is not evidenced; teammate clean checkout not performed; 14-day policy not confirmed. Reconsider after those evidence items are completed. |
 
 ### C09 CI follow-up — 2026-12-08
 
@@ -187,3 +188,13 @@ django.db.utils.OperationalError: unable to open database file
 ```
 
 **Conclusion:** expected access requests and normal domain refusals need not be error logs; an audit trail would be a separate policy. The database failure was diagnosed from the timestamped Django error and traceback, while reservation states were established by database reads, not inferred from logs. The development server's observed request output is transient console output, not a retained log file. The temporary test database and synthetic data were removed after recording these results.
+
+### Independent review record — PR #5
+
+| Item | Observed result |
+| --- | --- |
+| Pull request | [#5 — Update evidence and evolution documentation with CI workflow details and test results](https://github.com/jakubcernik/Office-Reservation-System/pull/5); merged 2026-12-08. |
+| Author / reviewer | Author `jakubcernik`; independent collaborator `ondaaak` submitted **APPROVED** with “Accepting.” at 2026-12-08 17:46:41 UTC. |
+| Reviewed commit and scope | `18de095a72c021f2b34ec4d5a7b17395af514bd1`; one changed file, `docs/evidence-and-evolution.md` (39 additions, 7 deletions), including the C09 hosted-CI follow-up and C10 operational evidence. No inline review threads were recorded. |
+| Disposition | **PASS for the documentation changes in PR #5.** This does not establish that the CR-01 implementation or original C08 decision received independent review; those remain open unless separately reviewed. |
+| Automated review | Codex's PR comment reports review completed with no findings on `18de095`; this is recorded separately and is not counted as independent human approval. |
