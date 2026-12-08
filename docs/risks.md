@@ -1,6 +1,6 @@
 # Risks and plan
 
-What can still go wrong, what we did about it, and what is left from the C08 action plan. State on 6 Dec 2026.
+What can still go wrong, what we did about it, and what is left from the C08 action plan. Updated 8 Dec 2026.
 
 **Docs:** [README](../README.md) · [Specification](specification.md) · [Architecture](architecture.md) · [Detailed design](detailed-design.md) · [Evidence](evidence.md) · Risks and plan
 
@@ -22,6 +22,7 @@ Priority = likelihood × impact, each 1 to 3. 1–2 LOW, 3–4 MEDIUM, 6–9 HIG
 | R-03 | New time-driven state changes bypass the rules | 2 × 2 MEDIUM | specify first; changes only in services; tests | 1 × 2 LOW | **yes**, tests and RULE-1 |
 | R-04 | A second desk for one user written outside the service | 1 × 2 LOW | unique index in the database | 1 × 1 LOW | **yes**, test and control run |
 | R-05 | Cron is not set up or stops; nothing expires, no desk is released, no e-mail is retried | 2 × 2 MEDIUM | approval of old requests is refused without the job; set up cron and watch its output | 2 × 2 MEDIUM | partly |
+| R-06 | A legitimate reservation needed more than 14 days ahead is refused | 2 × 2 MEDIUM | visible limit and configurable `BOOKING_HORIZON_DAYS`; confirm policy with office managers | 2 × 2 MEDIUM | partly; code verified, policy not signed off |
 
 Acceptance of the remaining risk is the decision of the owners named below. None of them has signed it off yet.
 
@@ -72,6 +73,15 @@ Acceptance of the remaining risk is the decision of the owners named below. None
 - **Owner:** not assigned.
 - **Look again when:** the hosting changes.
 
+### R-06 Booking horizon excludes a legitimate long-range need
+
+- **Risk:** the default 14-day limit prevents an employee from booking a genuine planned event or visitor desk further ahead.
+- **Measure in the code:** the availability page states the limit; the setting can be changed without a migration or code change.
+- **Evidence:** `test_availability_page_hides_reserve_action_outside_the_horizon` and `test_configured_horizon_moves_the_boundary`; see [C08 evidence](evidence-and-evolution.md).
+- **Residual risk:** whether 14 days is acceptable is a stakeholder decision, not something tests can prove. Office Manager confirmation is still open, so the risk remains MEDIUM.
+- **Owner:** project team acting as Office Managers; not yet assigned to an individual.
+- **Look again when:** the team confirms the policy or receives a booking request beyond the horizon.
+
 ## 3. Action plan status
 
 From the C08 status report (1 Nov 2026).
@@ -97,6 +107,7 @@ Issue I-1 from C08 (owner check only in the controller) is closed by P1.
 2. **Deploy:** apply migration `0003` on Supabase after the check below, set up cron, set the e-mail variables.
 3. **Sign-off:** owners accept the remaining risks R-01, R-03, R-04.
 4. **R-05:** assign an owner.
+5. **CR-01 / R-06:** obtain independent peer review and confirm the 14-day value with the Office Manager role.
 
 ### Before deploying migration 0003
 

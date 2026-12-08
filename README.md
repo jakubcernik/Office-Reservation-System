@@ -82,6 +82,7 @@ Settings come from environment variables or from a git-ignored `.env` file in th
 | `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS` | SMTP details | `587`, empty, empty, `true` |
 | `DEFAULT_FROM_EMAIL` | sender address | `office-reservations@localhost` |
 | `TEST_DATABASE_URL` | PostgreSQL server for tests, see [Tests](#tests) | SQLite |
+| `BOOKING_HORIZON_DAYS` | maximum days ahead that a new reservation or draft may be created/confirmed | `14` |
 
 ### Supabase
 
@@ -172,6 +173,7 @@ The project is coursework for SWI. Where each part lives:
 | C05 Detailed design | [Detailed design](docs/detailed-design.md), [Evidence, section 4](docs/evidence.md#4-detailed-design-verification) |
 | C06 Assessment | [of our project](docs/assessments/c06-our-project-by-edugrid.md), [written by us](docs/assessments/c06-rent-a-partner-by-us.md), [Evidence, section 7](docs/evidence.md#7-findings-and-what-we-did) |
 | C07 Risks | [Risks and plan](docs/risks.md) |
+| C08 Controlled change | [Change card](docs/intent-and-change.md), [baseline and verification evidence](docs/evidence-and-evolution.md) |
 | C08 Status report | `docs/ORS_C08_Project_Status.pptx` (Czech, state on 1 Nov 2026) |
 | CP1 walking skeleton | `POST /reservations`, `reservations/tests/test_walking_skeleton.py` |
 

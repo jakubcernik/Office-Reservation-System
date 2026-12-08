@@ -261,5 +261,6 @@ The cost: bookings of the same resource, or by the same user, are handled one af
 | after C06 | Packages renamed to layers: `controllers`, `services`, `models`, `integrations`; RULE-3 added | Reads like a usual Django MVC application | none |
 | after C06 | BR-08 with a lock on the user row | A user could hold several desks on one day | fixed defect |
 | 6 Dec 2026 | Scheduled command; e-mail with retry queue; check-in; BR-08 index; reservations read-only in admin | Plan from the C08 status report | new behaviour, specification v0.4 |
+| 8 Dec 2026 | Configurable booking horizon enforced at draft creation and confirmation | CR-01 / BR-12; existing reservations remain unaffected | new guard; no schema change |
 
 File and line references in the C03 text point to tag `c03`. That text, including the AS-IS mapping of the confirm scenario, is in tag `c08`: `docs/c03-architecture.md` and `docs/architecture-and-decisions.md`.

@@ -16,18 +16,20 @@ What was actually run and measured, and what we did with each finding. A claim c
 8. [Evidence gaps](#8-evidence-gaps)
 9. [Tags](#9-tags)
 10. [Change request CR-01: test cases](#10-change-request-cr-01-test-cases)
+11. [C08 controlled change implementation](#11-c08-controlled-change-implementation)
 
 ## 1. Current test result
 
-Run on 6 Dec 2026 on commit `09b79da`, the first commit after tag `c08`.
+Latest run: 8 Dec 2026 in the working tree based on `2c8b9eb3accaef06c55f84f41351974a3464be1d`. Historical results from 6 Dec remain below.
 
 | Run | Command | Result |
 | --- | --- | --- |
-| SQLite | `python manage.py test` | 94 tests, OK, 2 skipped (the concurrency tests need PostgreSQL) |
-| PostgreSQL 16, local container | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python manage.py test` | 94 tests, OK |
-| Migration on existing rows | PostgreSQL 16: migrate to `0002`, insert a confirmed desk and parking for a past day and for tomorrow, migrate to `0003` | applied; `resource_type` copied to all four rows; the past two became `COMPLETED`, the future two stayed `CONFIRMED` |
+| Latest SQLite | `.venv\Scripts\python.exe manage.py test` | 103 tests, OK, 2 skipped (the concurrency tests need PostgreSQL) |
+| Baseline SQLite, 6 Dec 2026 | `python manage.py test` | 94 tests, OK, 2 skipped |
+| PostgreSQL 16, local container, 6 Dec 2026 | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python manage.py test` | 94 tests, OK; this was before CR-01 |
+| Migration on existing rows, 6 Dec 2026 | PostgreSQL 16: migrate to `0002`, insert a confirmed desk and parking for a past day and for tomorrow, migrate to `0003` | applied; `resource_type` copied to all four rows; the past two became `COMPLETED`, the future two stayed `CONFIRMED` |
 
-Python 3.12 was used. On Python 3.14 Django 5.1 fails to render templates and 15 view tests error; see the [README](../README.md#requirements).
+Python 3.13.2 and Django 5.1.15 were used for the latest run. Python 3.12 was used for the historical runs. On Python 3.14 Django 5.1 fails to render templates and 15 view tests error; see the [README](../README.md#requirements).
 
 Earlier counts: 44 (C02), 47 (C03), 58 (C05), 66 (C06), 71 (C08).
 
@@ -37,12 +39,12 @@ Test names are in `reservations/tests/`.
 
 | Operation | Success | Refusal or edge |
 | --- | --- | --- |
-| OP-01 Create | `test_one_action_creates_a_confirmed_reservation`, `test_reserve_button_creates_a_confirmed_reservation` | `test_nothing_is_left_behind_when_the_check_fails`, `test_inactive_resource_cannot_be_reserved`, `test_parking_still_requires_a_confirmed_desk`, `test_second_desk_on_the_same_day_is_refused`, `test_past_day_cannot_be_reserved` |
-| OP-01 JSON endpoint | `test_post_creates_reservation_and_returns_its_id` | `test_anonymous_request_is_rejected`, `test_invalid_input_is_rejected` |
-| OP-02 Availability | `test_confirmed_reservation_removes_resource_from_availability` | `test_draft_does_not_block_availability`, `test_pending_approval_does_not_block_availability`, `test_inactive_resource_is_never_offered`, `test_invalid_date_falls_back_to_today` |
-| OP-03 Confirm | `test_create_and_confirm_desk_reservation`, `test_parking_can_be_confirmed_after_desk` | `test_cannot_confirm_overlapping_resource`, `test_parking_requires_confirmed_desk`, `test_only_a_draft_can_be_confirmed`, `test_only_the_owner_can_confirm`, `test_confirming_someone_elses_reservation_is_refused`, `test_past_reservation_cannot_be_confirmed_or_cancelled` |
+| OP-01 Create | `test_one_action_creates_a_confirmed_reservation`, `test_reserve_button_creates_a_confirmed_reservation`, `test_last_day_of_the_horizon_can_be_reserved` | `test_nothing_is_left_behind_when_the_check_fails`, `test_inactive_resource_cannot_be_reserved`, `test_parking_still_requires_a_confirmed_desk`, `test_second_desk_on_the_same_day_is_refused`, `test_past_day_cannot_be_reserved`, `test_date_beyond_the_horizon_is_refused_without_storing_a_reservation`, `test_reserve_page_refuses_a_date_beyond_the_horizon` |
+| OP-01 JSON endpoint | `test_post_creates_reservation_and_returns_its_id` | `test_anonymous_request_is_rejected`, `test_invalid_input_is_rejected`, `test_booking_beyond_the_horizon_is_rejected` |
+| OP-02 Availability | `test_confirmed_reservation_removes_resource_from_availability` | `test_draft_does_not_block_availability`, `test_pending_approval_does_not_block_availability`, `test_inactive_resource_is_never_offered`, `test_invalid_date_falls_back_to_today`, `test_availability_page_hides_reserve_action_outside_the_horizon` |
+| OP-03 Confirm | `test_create_and_confirm_desk_reservation`, `test_parking_can_be_confirmed_after_desk` | `test_cannot_confirm_overlapping_resource`, `test_parking_requires_confirmed_desk`, `test_only_a_draft_can_be_confirmed`, `test_only_the_owner_can_confirm`, `test_confirming_someone_elses_reservation_is_refused`, `test_past_reservation_cannot_be_confirmed_or_cancelled`, `test_existing_draft_beyond_the_horizon_cannot_be_confirmed` |
 | OP-04 Cancel | `test_cancelling_confirmed_frees_the_resource`, `test_draft_can_be_cancelled`, `test_owner_can_withdraw_a_pending_request`, `test_cancelling_the_desk_cancels_the_parking_of_that_day` | `test_only_owner_can_cancel`, `test_already_cancelled_reservation_is_rejected`, `test_finished_state_cannot_be_cancelled` |
-| OP-05 Approval | `test_manager_approves_the_request`, `test_manager_rejects_the_request`, `test_member_of_the_office_manager_group_can_decide` | `test_regular_user_cannot_decide_about_approval`, `test_second_request_for_the_same_resource_and_day_cannot_be_approved`, `test_approval_rechecks_the_parking_rule`, `test_expired_request_cannot_be_approved` |
+| OP-05 Approval | `test_manager_approves_the_request`, `test_manager_rejects_the_request`, `test_member_of_the_office_manager_group_can_decide`, `test_existing_pending_request_beyond_the_horizon_can_be_approved` | `test_regular_user_cannot_decide_about_approval`, `test_second_request_for_the_same_resource_and_day_cannot_be_approved`, `test_approval_rechecks_the_parking_rule`, `test_expired_request_cannot_be_approved` |
 | OP-06 Check-in | `test_owner_checks_in_on_the_day`, `test_check_in_button_checks_in` | `test_check_in_is_refused_for_strangers_other_days_and_parking` |
 | Job: expiry | `test_command_expires_requests_without_anyone_opening_a_page`, `test_request_expires_when_its_day_is_over` | `test_pages_no_longer_expire_requests`, `test_command_expires_forgotten_drafts_silently` |
 | Job: no-show release | `test_desk_without_check_in_is_released_with_its_parking`, `test_released_desk_can_be_booked_by_someone_else`, `test_missed_morning_run_is_caught_up_the_next_day` (also covers `COMPLETED`) | `test_nothing_is_released_before_the_deadline`, `test_checked_in_late_booked_and_future_desks_are_kept`, `test_taking_a_released_desk_back_counts_as_check_in` |
@@ -274,4 +276,10 @@ Not covered:
 - The SQL query shows only the final state, after TC-C08-02. The states in between were read by the script through the ORM.
 - Requests went through Django's test client inside the process, not through a browser and a network socket.
 - Two users pressing Reserve at the same moment is a separate test: [section 3](#3-concurrency-measurement).
-- Nothing here tests CR-01 itself. Its new tests are listed in the change card and are **planned**, not implemented and not verified.
+- This section is the original baseline record. The baseline was re-run before implementation and the change is now implemented; see [C08 evidence](evidence-and-evolution.md) for the frozen commit, updated actuals, and post-change results.
+
+## 11. C08 controlled change implementation
+
+CR-01 adds BR-12, a configurable inclusive 14-day booking horizon for new drafts and draft confirmations. The current SQLite suite passes; two PostgreSQL-only concurrency tests remain skipped and no post-change PostgreSQL or Supabase result is claimed.
+
+Detailed evidence, including step-by-step baseline expected/actual results and the implementation tests, is in [C08 evidence and evolution](evidence-and-evolution.md). The decision, impact matrix, options, and open peer-review condition are in the [change card](intent-and-change.md).

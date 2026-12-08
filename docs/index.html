@@ -143,18 +143,22 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         <a class="card" href="#/detailed-design.md"><h3>Detailed design</h3><p>I want to see how confirming a reservation works inside.</p></a>
         <a class="card" href="#/evidence.md"><h3>Evidence</h3><p>I want to see what was tested and measured.</p></a>
         <a class="card" href="#/risks.md"><h3>Risks and plan</h3><p>I want to know what can go wrong and what is still open.</p></a>
+        <a class="card" href="#/intent-and-change.md"><h3>C08 change card</h3><p>Why the booking horizon changed and what it affects.</p></a>
+        <a class="card" href="#/evidence-and-evolution.md"><h3>C08 evidence</h3><p>Baseline test cases, actual results and verification.</p></a>
         <a class="card" href="#/assessments/c06-our-project-by-edugrid.md"><h3>Assessment of our project</h3><p>What another team found when they reviewed us.</p></a>
         <a class="card" href="#/assessments/c06-rent-a-partner-by-us.md"><h3>Assessment we wrote</h3><p>What we found when we reviewed another team.</p></a>
     </div>
 
-    <h2>Project status, 6 December 2026</h2>
+    <h2>Project status, 8 December 2026</h2>
     <ul class="plain-list">
         <li><span class="pill ok">done</span> Booking, availability, approval, cancelling</li>
+        <li><span class="pill ok">done</span> Configurable 14-day booking horizon; existing reservations preserved</li>
         <li><span class="pill ok">done</span> Check-in and release of unused desks at 10:00</li>
         <li><span class="pill ok">done</span> E-mail for every change, sent again when it fails</li>
         <li><span class="pill ok">done</span> Requests expire at night without anyone opening a page</li>
         <li><span class="pill ok">done</span> Rules cannot be bypassed in the admin pages</li>
-        <li><span class="pill ok">done</span> 94 automatic tests pass</li>
+        <li><span class="pill ok">done</span> Booking-horizon and regression tests pass on SQLite</li>
+        <li><span class="pill open">open</span> Independent peer review and office-manager confirmation of the 14-day policy</li>
         <li><span class="pill open">open</span> The "many people click at once" test has not been run on the production database service (Supabase)</li>
     </ul>
 
@@ -186,6 +190,8 @@ footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line);
         ["architecture.md", "Architecture"],
         ["detailed-design.md", "Detailed design"],
         ["evidence.md", "Evidence"],
+        ["intent-and-change.md", "C08 change card"],
+        ["evidence-and-evolution.md", "C08 evidence"],
         ["risks.md", "Risks and plan"]
     ];
     var base = new URL(".", location.href);

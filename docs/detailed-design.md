@@ -19,9 +19,9 @@ Design of the one unit the course asks to design in detail (C05): confirming a r
 | Item | Value |
 | --- | --- |
 | Unit | Confirm Reservation, inside the service layer |
-| Code | `services/lifecycle.py`: `create_reservation`, `confirm_reservation`, `lock_for_allocation`, `allocate`, `notify_after_commit`. `services/rules.py`: `ensure_can_allocate`. |
-| Requirements | REQ-03, REQ-04, REQ-05, REQ-07 |
-| Rules | BR-02, BR-04, BR-05, BR-07, BR-08 |
+| Code | `services/lifecycle.py`: `create_reservation`, `create_draft`, `confirm_reservation`, `lock_for_allocation`, `allocate`, `notify_after_commit`. `services/rules.py`: `ensure_can_allocate`. |
+| Requirements | REQ-01, REQ-03, REQ-04, REQ-05, REQ-07 |
+| Rules | BR-02, BR-04, BR-05, BR-07, BR-08, BR-12 |
 
 Outside the unit: the manager's decision (`services/approvals.py`), cancel, check-in. Approval uses the same `lock_for_allocation`, `ensure_can_allocate`, `allocate` and `notify_after_commit`.
 
@@ -127,6 +127,8 @@ sequenceDiagram
 | yes | `DRAFT` | no | yes | no | no | no | yes | `PENDING_APPROVAL` |
 | yes | `DRAFT` | no | yes | no | no | no | no | `CONFIRMED` |
 
+Before allocation checks, a draft beyond `localdate() + BOOKING_HORIZON_DAYS` is refused with `ReservationError`; the boundary is inclusive. `create_draft` applies the same guard, while approval and existing non-draft reservations are unaffected (DD-10).
+
 ## 6. Design decisions
 
 The tests refer to these IDs; see [Evidence](evidence.md#4-detailed-design-verification).
@@ -142,6 +144,7 @@ The tests refer to these IDs; see [Evidence](evidence.md#4-detailed-design-verif
 | DD-7 | In the one-click flow nothing stays in the database after an error. |
 | DD-8 | The owner check is part of `confirm_reservation` (argument `actor`), the same way as in cancel and check-in. Added 6 Dec 2026; before that the controller did it. |
 | DD-9 | A day that is over cannot be confirmed. Added 6 Dec 2026. |
+| DD-10 | New drafts and draft confirmations stop at `localdate() + BOOKING_HORIZON_DAYS`, inclusive. The check is in the service, so every caller is covered; manager approval and operations on reservations created before the rule are not limited. |
 
 ## 7. Left to the code
 

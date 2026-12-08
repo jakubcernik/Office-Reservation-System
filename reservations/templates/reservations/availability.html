@@ -16,6 +16,10 @@
 </header>
 
 <section class="stack">
+    <p class="hint">
+        Reservations can be made up to {{ booking_horizon_days }} days ahead, through {{ latest_bookable_date }}.
+        {% if not can_book_selected_date %}The selected date is outside the booking window.{% endif %}
+    </p>
     <aside class="card day-strip">
         <div class="section-head">
             <h2>Your day</h2>
@@ -105,12 +109,14 @@
                             <span class="muted" data-detail-location></span>
                         </div>
                         <span class="badge" data-detail-badge></span>
-                        <form method="post" action="{% url 'reservations:create_reservation' %}" class="inline-form" data-detail-form>
-                            {% csrf_token %}
-                            <input type="hidden" name="resource_id" value="" data-detail-resource>
-                            <input type="hidden" name="reservation_date" value="{{ selected_date|date:'Y-m-d' }}">
-                            <button type="submit">Reserve</button>
-                        </form>
+                        {% if can_book_selected_date %}
+                            <form method="post" action="{% url 'reservations:create_reservation' %}" class="inline-form" data-detail-form>
+                                {% csrf_token %}
+                                <input type="hidden" name="resource_id" value="" data-detail-resource>
+                                <input type="hidden" name="reservation_date" value="{{ selected_date|date:'Y-m-d' }}">
+                                <button type="submit">Reserve</button>
+                            </form>
+                        {% endif %}
                     </div>
                 </div>
             </div>
@@ -134,12 +140,14 @@
                             <strong class="resource-name">{{ item.resource.name }}</strong>
                             {% if item.resource.location %}<span class="muted">{{ item.resource.location }}</span>{% endif %}
                         </div>
-                        <form method="post" action="{% url 'reservations:create_reservation' %}" class="inline-form">
-                            {% csrf_token %}
-                            {{ item.reservation_form.resource_id }}
-                            {{ item.reservation_form.reservation_date }}
-                            <button type="submit" class="btn-block">Reserve</button>
-                        </form>
+                        {% if can_book_selected_date %}
+                            <form method="post" action="{% url 'reservations:create_reservation' %}" class="inline-form">
+                                {% csrf_token %}
+                                {{ item.reservation_form.resource_id }}
+                                {{ item.reservation_form.reservation_date }}
+                                <button type="submit" class="btn-block">Reserve</button>
+                            </form>
+                        {% endif %}
                     </li>
                 {% endfor %}
             </ul>
@@ -205,7 +213,7 @@
         badge.textContent = spot.dataset.status || state.label;
         badge.className = "badge " + state.className;
         resourceInput.value = spot.dataset.id;
-        form.hidden = !state.bookable;
+        if (form) { form.hidden = !state.bookable; }
         empty.hidden = true;
         body.hidden = false;
     }

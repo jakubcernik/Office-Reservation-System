@@ -1,5 +1,6 @@
-from datetime import time
+from datetime import time, timedelta
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
@@ -23,6 +24,7 @@ def create_draft(*, user, resource: Resource, reservation_date) -> Reservation:
     if not resource.is_active:
         raise ReservationError("Selected resource is not active.")
     _ensure_day_is_not_over(reservation_date)
+    _ensure_booking_horizon(reservation_date)
 
     return Reservation.objects.create(
         user=user,
@@ -72,6 +74,7 @@ def confirm_reservation(reservation: Reservation, *, actor) -> Reservation:
     if reservation.status != Reservation.Status.DRAFT:
         raise ReservationError("Only draft reservations can be confirmed.")
     _ensure_day_is_not_over(reservation.reservation_date)
+    _ensure_booking_horizon(reservation.reservation_date)
 
     ensure_can_allocate(reservation)
 
@@ -155,6 +158,11 @@ def cancel_reservation(reservation: Reservation, *, actor) -> Reservation:
 def _ensure_day_is_not_over(reservation_date) -> None:
     if reservation_date < timezone.localdate():
         raise ReservationError("That day is already over.")
+
+
+def _ensure_booking_horizon(reservation_date) -> None:
+    if reservation_date > timezone.localdate() + timedelta(days=settings.BOOKING_HORIZON_DAYS):
+        raise ReservationError(f"Reservations can be made up to {settings.BOOKING_HORIZON_DAYS} days ahead.")
 
 
 @transaction.atomic

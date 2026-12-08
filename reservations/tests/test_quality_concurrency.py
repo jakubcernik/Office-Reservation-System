@@ -77,7 +77,7 @@ class ConcurrentReservationMeasurement(TransactionTestCase):
             for index in range(ATTEMPTS)
         ]
         resource = Resource.objects.create(name="A01", resource_type=Resource.ResourceType.DESK)
-        first_day = date.today() + timedelta(days=30)
+        first_day = date.today() + timedelta(days=1)
 
         rounds = []
         for round_index in range(ROUNDS):
@@ -109,7 +109,7 @@ class ConcurrentReservationMeasurement(TransactionTestCase):
             Resource.objects.create(name=f"B{index:02d}", resource_type=Resource.ResourceType.DESK)
             for index in range(ATTEMPTS)
         ]
-        reservation_date = date.today() + timedelta(days=60)
+        reservation_date = date.today() + timedelta(days=1)
 
         outcomes, _ = _run_round([(user, desk) for desk in desks], reservation_date)
 

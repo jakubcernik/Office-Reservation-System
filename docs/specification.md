@@ -1,6 +1,6 @@
 # Specification
 
-What the system must do: operations, reservation states and business rules. Current baseline: **v0.4** (6 Dec 2026).
+What the system must do: operations, reservation states and business rules. Current baseline: **v0.5** (8 Dec 2026).
 
 **Docs:** [README](../README.md) · Specification · [Architecture](architecture.md) · [Detailed design](detailed-design.md) · [Evidence](evidence.md) · [Risks and plan](risks.md)
 
@@ -89,8 +89,9 @@ All operations need a logged-in user.
 - **Goal:** the user books a resource for a day with one click.
 - **Trigger:** **Reserve** button, `POST /reservations/create/`.
 - **REQ-01:** The system creates a reservation for an existing active resource and a valid date.
+- A new reservation may be for today through `BOOKING_HORIZON_DAYS` days ahead (BR-12).
 - **Result:** create and confirm (OP-03) run in one transaction. The reservation ends `CONFIRMED`, or `PENDING_APPROVAL` when the resource needs approval.
-- **Errors:** unknown or inactive resource, invalid date, a day that is over, or any OP-03 rule fails. Nothing is stored.
+- **Errors:** unknown or inactive resource, invalid date, a day that is over, beyond the booking horizon, or any OP-03 rule fails. Nothing is stored.
 - **Code:** `services/lifecycle.py` `create_reservation`, `create_draft`.
 
 A plain `DRAFT` can still be created through the JSON endpoint `POST /reservations` (body `{"resource_id": 1, "reservation_date": "2026-12-08"}`, answer `201 {"reservation_id": 123}`) or in Django admin. It is confirmed later with OP-03.
@@ -111,10 +112,10 @@ A plain `DRAFT` can still be created through the JSON endpoint `POST /reservatio
 - **REQ-03:** The system confirms a `DRAFT` only when its resource is active and no other `CONFIRMED` reservation holds the resource that day. A resource that needs approval gets `PENDING_APPROVAL` instead.
 - **REQ-04:** When confirmations conflict at the same moment, at most one becomes `CONFIRMED`.
 - **REQ-05:** Parking is confirmed only when the same user has a confirmed desk on the same day.
-- **Preconditions:** the reservation is `DRAFT`; the caller is the owner; the day is today or later.
+- **Preconditions:** the reservation is `DRAFT`; the caller is the owner; the day is today or later and no more than `BOOKING_HORIZON_DAYS` ahead.
 - **Result:** `CONFIRMED` or `PENDING_APPROVAL`; the owner gets an e-mail. A desk confirmed for today after the deadline is checked in at once (BR-10).
-- **Errors:** not the owner, not a draft, day is over, inactive resource, resource taken (BR-02), second desk that day (BR-08), parking without a desk (BR-04). The state does not change.
-- **Rules:** BR-02, BR-04, BR-05, BR-08.
+- **Errors:** not the owner, not a draft, day is over, beyond the booking horizon, inactive resource, resource taken (BR-02), second desk that day (BR-08), parking without a desk (BR-04). On a failed confirmation the state does not change.
+- **Rules:** BR-02, BR-04, BR-05, BR-08, BR-12.
 - **Code:** `services/lifecycle.py` `confirm_reservation`, `services/rules.py` `ensure_can_allocate`.
 
 ### OP-04 Cancel reservation
@@ -175,6 +176,7 @@ One command runs all four jobs: `python manage.py run_scheduled_jobs`. Cron star
 | **BR-09** Check-in | Only desks are checked in, only by the owner, only on the reservation day. | `check_in` |
 | **BR-10** No-show release | After 10:00 a desk without check-in is released (`NO_SHOW`). The same user's parking for that day goes with it. A desk confirmed for today after 10:00 counts as checked in, so a released desk cannot be taken back and kept without check-in. | scheduled job `release_no_shows`; `allocate` |
 | **BR-11** A day that is over is closed | A past day cannot be reserved, confirmed, approved or cancelled. A used `CONFIRMED` reservation becomes `COMPLETED`. | checks in the services; scheduled job `complete_past_reservations` |
+| **BR-12** Booking horizon | New drafts and confirmations are allowed from today through today + `BOOKING_HORIZON_DAYS` (inclusive). The default is 14; the limit is read from configuration. Existing reservations beyond the limit remain valid and can be approved or cancelled. | `create_draft` and `confirm_reservation` |
 
 Office managers are staff accounts or members of the group `Office Manager` (`services/permissions.py`).
 
@@ -284,13 +286,14 @@ flowchart TD
 | v0.2 | 26 Sep 2026 | Approval process: OP-05, states `PENDING_APPROVAL`, `REJECTED`, `EXPIRED`, BR-05 to BR-07. Pending requests can be cancelled. |
 | v0.3 | 26 Sep 2026 | Reserve with one click: create and confirm in one transaction. A failed check leaves nothing behind. |
 | after C06 | 1 Nov 2026 | BR-08 one desk per user and day (found defect). |
-| **v0.4** | 6 Dec 2026 | Check-in (OP-06, BR-09), no-show release (`NO_SHOW`, BR-10), expiry by a scheduled job instead of on page load, e-mail notifications with retry (REQ-13), database guard for BR-08, owner check for confirm moved into the service. State model review: final state `COMPLETED`, drafts expire, past days are closed (BR-11), cancelling a desk cancels its parking, late booking counts as check-in. |
+| v0.4 | 6 Dec 2026 | Check-in (OP-06, BR-09), no-show release (`NO_SHOW`, BR-10), expiry by a scheduled job instead of on page load, e-mail notifications with retry (REQ-13), database guard for BR-08, owner check for confirm moved into the service. State model review: final state `COMPLETED`, drafts expire, past days are closed (BR-11), cancelling a desk cancels its parking, late booking counts as check-in. |
+| **v0.5** | 8 Dec 2026 | CR-01 implemented: configurable 14-day booking horizon for new drafts and confirmations (BR-12); existing reservations are preserved. |
 
 The full Czech text of v0.1 to v0.3, including the impact analysis of the approval change, is in git tag `c08`, file `docs/intent-and-change.md`.
 
 ## 11. Change request CR-01: booking horizon
 
-A controlled change (course step C08). **Status: accepted, not implemented.** Nothing in sections 1 to 10 has changed because of it.
+A controlled change (course step C08). **Status: accepted and implemented; independent peer review remains open.** See the [change card](intent-and-change.md) and [baseline/evidence record](evidence-and-evolution.md).
 
 ### Request
 
@@ -298,7 +301,7 @@ A controlled change (course step C08). **Status: accepted, not implemented.** No
 | --- | --- |
 | Source | Office Manager role, played by the team. To be confirmed by the team before the decision is final. |
 | Need | A desk booked weeks ahead "just in case" is blocked for everyone until 10:00 on that day. Colleagues who plan their week cannot use it. |
-| Before | commit `6bce0af`, specification v0.4, schema `reservations.0003`. Any day from today on can be reserved, with no upper limit. Shown by TC-C08-01 in [Evidence](evidence.md#10-change-request-cr-01-test-cases). |
+| Before | commit `2c8b9eb3accaef06c55f84f41351974a3464be1d`, specification v0.4, schema `reservations.0003`. Any day from today on could be reserved, with no upper limit. Re-run as TC-C08-01 in [C08 evidence](evidence-and-evolution.md). |
 | New behaviour | A resource can be reserved at most 14 days ahead. |
 | In scope | The Reserve button, the JSON endpoint, confirming a draft. |
 | Out of scope | Other limits per role, a quota of reservations per user, a new date picker. Reservations that already exist beyond the limit stay valid. |
@@ -332,7 +335,7 @@ Method: start from AC-02, find the owner of the decision (`create_draft` and `co
 | Configuration | The limit should not be a number hidden in the code | CHANGE | setting `BOOKING_HORIZON_DAYS`, default 14, in the README table | test with a changed setting |
 | Existing tests | `test_quality_concurrency` books 30 to 60 days ahead, `test_walking_skeleton` books in 2099. Both would start failing. | CHANGE | move their dates inside the limit | whole suite on SQLite and PostgreSQL |
 | Scheduled jobs | They work with today and past days only | NO IMPACT | – | – |
-| Release, recovery | No migration; turning the limit off is one setting | NO IMPACT | – | – |
+| Release, recovery | No migration; changing the limit uses configuration, while removing the rule requires a code rollback | CHECK | Document the setting and rollback boundary | `makemigrations --check --dry-run`; no migration |
 | Users, operation | People who book far ahead today get a refusal | CHECK | announce the limit before release | note in the release record |
 
 ### Options
@@ -352,16 +355,16 @@ Doing nothing leaves the need unanswered: the no-show release helps on the day, 
 | Decision | **ACCEPT option A** |
 | Reason | It is the only option that meets AC-02 and AC-03, and the smallest one. |
 | Owner | Jakub Černík; approved 6 Dec 2026 |
-| Peer reviewer, challenged assumption | Jakub Černík; no challenged assumption recorded |
-| Date | 6 Dec 2026 |
+| Peer reviewer, challenged assumption | Independent review not performed. The earlier record named the decision owner as reviewer; that is not independent and is withdrawn. |
+| Date | 6 Dec 2026 (owner decision); implementation evidence added 8 Dec 2026 |
 
 ### Hand-over to C09
 
 | Item | Content |
 | --- | --- |
 | Before | commit `6bce0af`; TC-C08-01 and TC-C08-02, both PASS |
-| Smallest change | guard in `create_draft` and `confirm_reservation`; setting `BOOKING_HORIZON_DAYS`; hint on the availability page; BR-12 and DD-10 in the documents |
-| New tests | +14 accepted, +15 refused and nothing stored (page and JSON endpoint); a far draft cannot be confirmed; a far reservation stored earlier can be cancelled and approved; a changed setting moves the boundary |
-| Regression | TC-C08-02; TC-C08-01 changes: step 2 must now be refused; whole suite on SQLite and PostgreSQL after moving the far dates |
-| State | **PLANNED**. Not implemented, not verified. |
-| Open | Is 14 days the right number? Should managers be exempt? Both need the stakeholder. |
+| Smallest change | Guard in `create_draft` and `confirm_reservation`; setting `BOOKING_HORIZON_DAYS`; date picker limit and availability-page hint; BR-12 and DD-10 |
+| New tests | +14 accepted, +15 refused and nothing stored (page and JSON endpoint); a far draft cannot be confirmed; an existing far reservation can still be cancelled and an existing pending request approved; an overridden setting moves the boundary |
+| Regression | TC-C08-02; TC-C08-01 changes: the +60-day attempt is now refused; full SQLite suite |
+| State | **IMPLEMENTED and VERIFIED** in the working tree; see [evidence](evidence-and-evolution.md). No schema migration. |
+| Open | Independent peer review and stakeholder confirmation that 14 days is right; the owner has not claimed either as complete. |
