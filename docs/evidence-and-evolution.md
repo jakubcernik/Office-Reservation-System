@@ -196,8 +196,22 @@ django.db.utils.OperationalError: unable to open database file
 | Product snapshot | `221159d64679ccb5f94d3b46ab3ef476507b40be` (`main`), Python 3.13.2, Django 5.1.15; repository: [jakubcernik/Office-Reservation-System](https://github.com/jakubcernik/Office-Reservation-System). |
 | Plan revision | C11 draft 1. Four product-specific protocols and blank observation records are in [c11-validation-plan.md](c11-validation-plan.md); handout-only prompts are separated in [c11-participant-materials.md](c11-participant-materials.md). |
 | Setup preflight | On a temporary SQLite DB, `manage.py check`, migrations, and `seed_demo_data --desks 3 --parking-spots 1` succeeded; the seed contained A01–A03, P01, VED-01, P-VIP and zero reservations. The database was removed after the setup check. This validates preparation only, not participant tasks. |
-| Study results | **NOT RUN — C12 pending.** No participant observations, interview answers, acceptance decisions, or pilot outcomes are claimed. C12 method selection remains open. |
+| Study results | **NOT RUN at C11 preparation.** No participant observations, interview answers, acceptance decisions, or pilot outcomes were claimed; method selection was pending at that point. |
 | Template note | The worked example `C11_Worked_Example_CZ_EN.html` was reviewed. The linked empty CZ/EN templates were not present in the local Downloads or repository directories; the plan follows the assignment and worked-example structure. |
+
+## C12 — Observed user tasks (Method A)
+
+| Item | Status |
+| --- | --- |
+| Selected method | **A — observed user tasks**, using the prepared employee tasks to examine completion of a desk reservation and cancellation against persisted state. Protocol and participant card: [c11-validation-plan.md](c11-validation-plan.md) and [c11-participant-materials.md](c11-participant-materials.md). |
+| Participant | **P1**, a friend outside the project team who had not used the application and consented to participate. P1 took the employee role from Card A; classify as a proxy because employment/representativeness was not established. No identifying details were recorded. |
+| Tested version and date | User reports the session took place on **2026-12-08** against the latest commit, `9cac6f3e039a1408b03169742c96eebb7359ffdf` (`main`). |
+| Starting data | T1=`2026-12-10`, T2=`2026-12-11` (Europe/Prague). User reports using the local clone after migrations and the A1/A2 starting conditions. Exact seed command, database type, account setup, and reservation IDs were not provided for this record. |
+| A1 — reserve A01/T1 | User reports P1 completed the A01 reservation and independently checked the stored state and availability, reaching the same outcome as the C11 criterion: `CONFIRMED`, A01 unavailable on T1. Exact UI wording, task time, action sequence, and P1's completion statement were not provided for this record. |
+| A2 — cancel A02/T2 | User reports P1 cancelled the A02 reservation and independently checked the stored state and availability, reaching the same outcome as the C11 criterion: `CANCELLED`, A02 available on T2. Exact UI wording, task time, action sequence, and P1's completion statement were not provided for this record. |
+| Help and evidence source | Help was not reported. This record is based on the facilitator's account of P1's session; no raw observation sheet, screenshot, or database output was provided here. |
+| Finding and decision | The reported outcomes support that the two tested operations reached the intended reservation states in this run. Keep both workflows; retain the exact wording, timings, assistance, and readback output in future sessions to strengthen the evidence. |
+| Limitations | One employee-role proxy and one reported session do not establish population usability, production reliability, concurrency behavior, or all booking rules. Missing verbatim observations and raw state output limit independent audit of this report. |
 
 ### Independent review record — PR #5
 

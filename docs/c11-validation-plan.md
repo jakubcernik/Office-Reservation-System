@@ -2,7 +2,7 @@
 
 - **Plan revision:** C11 draft 1, preparation only
 - **Product snapshot:** `221159d64679ccb5f94d3b46ab3ef476507b40be` (`main`)
-- **Study status:** not run. No participant findings or C12 PASS results are recorded here.
+- **C11 status:** preparation completed. C12 Method A was later run with external participant P1; results are recorded in [evidence-and-evolution.md](evidence-and-evolution.md).
 
 ## 0. Shared study context
 
@@ -82,12 +82,12 @@ Never show the internal query, IDs, hidden criteria, or this plan to participant
 
 For each task, report the three outcomes separately: persisted state, participant belief, and whether help was required. Time is descriptive only; no arbitrary time threshold is a pass/fail criterion.
 
-**Evidence form (leave blank until C12):**
+**C12 evidence form — P1, employee-role proxy:**
 
 | Session pseudonym / task | Start–finish / elapsed | Observed actions, pauses, errors | Help (exact words) | Participant's completion statement | Private row / availability readback | Interpretation |
 | --- | --- | --- | --- | --- | --- | --- |
-| [not run] A1 | [not observed] | [not observed] | [not observed] | [not observed] | NOT RUN | [after session] |
-| [not run] A2 | [not observed] | [not observed] | [not observed] | [not observed] | NOT RUN | [after session] |
+| P1 / A1 | Not recorded | Facilitator reports P1 reserved A01 for T1 and reached the same overall result. Exact action sequence and UI wording not recorded. | Not recorded | Exact statement not recorded | Facilitator reports independent readback: `CONFIRMED`; A01 unavailable on T1. Raw output not provided for this record. | Reported state matched the expected result; experience details are incomplete. |
+| P1 / A2 | Not recorded | Facilitator reports P1 cancelled A02 for T2 and reached the same overall result. Exact action sequence and UI wording not recorded. | Not recorded | Exact statement not recorded | Facilitator reports independent readback: `CANCELLED`; A02 available on T2. Raw output not provided for this record. | Reported state and resource release matched; experience details are incomplete. |
 
 **Limit:** One participant demonstrates only their performance on these tasks. A proxy does not establish how representative employees would behave or explain why a difficulty occurred.
 
@@ -174,4 +174,4 @@ Ask: “Would this outcome support the work you need to do?”, “What informat
 
 ## C11 completion boundary
 
-This is preparation only. A/B/C/D have separate protocols and participant cards; C12 will select which one or combination to execute. The only observed result so far is the isolated setup preflight described above. All user tasks, interview responses, scenario criteria, and pilot outcomes remain **NOT RUN**.
+This section records the C11 preparation snapshot, when method selection was still pending. C12 selected Method A and ran it with P1; the report and limitations are in [evidence-and-evolution.md](evidence-and-evolution.md). Methods B, C, and D were not run.
