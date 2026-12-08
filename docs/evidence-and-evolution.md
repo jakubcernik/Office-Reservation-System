@@ -86,5 +86,55 @@ ran **26 tests, OK**. The final full command `.venv\Scripts\python.exe manage.py
 - The complete post-change SQLite suite is recorded in [Evidence](evidence.md#1-current-test-result).
 - SQLite skips the two PostgreSQL concurrency tests; this change did not run against PostgreSQL or Supabase.
 - HTTP behavior was exercised through Django's test client. No manual browser, real SMTP, production database, or clean-checkout CI evidence is claimed.
-- The code and expected results are implemented and test-verified in the current working tree, based on the frozen commit above. The working tree has not been committed.
+- The C08 implementation was committed as `9b51912e77306fd0c57d4cc4df23549031e4a323`; the C09 verification tooling and evidence below are subsequent changes.
 - An independent human peer review and office-manager confirmation of the 14-day policy remain open; see the [change card](intent-and-change.md#decision-and-review).
+
+## C09 — Integration, CI, and Release Record
+
+### C08 decision and scope
+
+The implementation follows CR-01 option A from the C08 card. However, that card explicitly has no independent peer reviewer: the owner had been listed as their own reviewer and that entry was withdrawn. Therefore C09's prerequisite of an actually reviewed C08 decision is **BLOCKED**. This implementation and its automated evidence do not retroactively count as peer approval.
+
+| Item | Observed value |
+| --- | --- |
+| C08 analysis baseline | `2c8b9eb3accaef06c55f84f41351974a3464be1d` |
+| C08 implementation commit / C09 before | `9b51912e77306fd0c57d4cc4df23549031e4a323` (`C08 Done`, local `main` and published `origin/main` at inspection) |
+| C09 after | Working changes not yet committed at time of this run; an exact release commit and artifact do not yet exist. |
+| Scope | CR-01 / BR-12: inclusive 14-day default for new drafts and draft confirmations; existing reservations unchanged. No database schema delta. |
+| Runtime / dependency lock | Python 3.13.2, Django 5.1.15; `requirements-lock.txt` pins the direct and transitive package versions. |
+| Database / config | SQLite schema through reservation migration `0003`; test settings forced to isolated SQLite; smoke test uses a separately migrated temporary SQLite file. `BOOKING_HORIZON_DAYS` defaults to 14. No secrets. |
+
+### Automated check and integration result
+
+The project is Django and has no separate compiled build artifact. `scripts/verify_release.py` is the single repeatable build/check/test/smoke command; the database migration and real HTTP request are explicit steps.
+
+| Test ID | Accepted oracle | Exact command / data | Expected | Actual | Result / evidence |
+| --- | --- | --- | --- | --- | --- |
+| C09-INT-01 | AC-01/02/03; after successful service return a new DB read sees +14 `CONFIRMED`; +15 refusal leaves no row. | `python scripts/verify_release.py`; `BookingHorizonPersistenceTests` uses Django `TransactionTestCase`, SQLite, real ORM transactions and committed-state reads. | +14 committed `CONFIRMED`; +15 not stored. | Both assertions passed on the actual SQLite test database. | PASS, full command exit code 0. |
+| C09-SMOKE-01 | A cleanly migrated application starts and answers its HTTP route. | Same command; migrate a temporary SQLite file, start Django `runserver`, GET `/`. | HTTP 200; no use of developer/shared DB. | All current migrations applied; `GET /` returned HTTP 200; temp DB and server cleaned up. | PASS, full command exit code 0. |
+| C08-TC-01 | Baseline +60-day booking was possible; after change it must be refused. | Baseline run recorded above; post-change boundary and refusal tests in `test_booking_horizon.py`. | Old result reproduced before; AC-02 after. | Baseline actuals are recorded in TC-C08-01. Post-change +15 and +60 service boundary are covered; the original page script is explicitly baseline-only. | Baseline PASS; new behavior PASS. |
+| C08-TC-02 | BR-02 conflict refusal preserves the existing confirmed row. | `python manage.py test`; dedicated baseline trace in TC-C08-02. | Only first user's confirmed row persists. | Baseline script observed this twice; full regression suite passes after CR-01. | PASS. |
+| C09-ALL | All tests actually run by the automation pass. | `.venv\Scripts\python.exe scripts/verify_release.py`, Python 3.13.2. | System check and migration check clean; full suite green; smoke works. | 104 tests, OK; 2 PostgreSQL-only concurrency tests skipped on SQLite; `manage.py check` clean; `makemigrations --check --dry-run` reported no changes; migration and HTTP smoke passed. | PASS, exit code 0. |
+
+The automated command's output was observed directly in the terminal during this run. No remote CI log exists yet because the workflow changes have not been pushed.
+
+### Automation and reproducibility
+
+- Added `.github/workflows/ci.yml`, which runs on push and pull request with Python 3.13.2 and the locked dependencies, then invokes `scripts/verify_release.py`.
+- The GitHub repository currently has **zero workflows and zero workflow runs**; the workflow was added locally and **NOT RUN on GitHub** because this branch was not pushed. Local script execution is not being described as a hosted CI run.
+- A one-command local check is documented in README: install `requirements-lock.txt`, then run `python scripts/verify_release.py`.
+- The release script was run in the current checkout. A separate clone and independent teammate reproduction were **NOT RUN** at this record's initial creation. An author-run clone would not satisfy the coursework's “second member” requirement; the independent reproduction remains BLOCKED until a teammate runs the documented command.
+- The lock pins the environment used for local verification; GitHub runner availability and installation from the lock remain unverified until the workflow runs.
+
+### Review, artifact, recovery, and decision
+
+| Item | Status |
+| --- | --- |
+| Code review | **NOT DONE** by another team member. Automated tests are not a substitute. |
+| Clean checkout | **BLOCKED** for the required independent teammate. The README command is the next action. |
+| CI | Workflow configured; hosted run **NOT RUN**. Push a branch/PR and inspect the Actions result. |
+| Artifact identity | No release artifact or RC tag is issued while the C08 peer-review gate is open. The only identified pre-change source commit is `9b51912e77306fd0c57d4cc4df23549031e4a323`; exact after-commit identity must be recorded after the C09 patch is committed. |
+| Schema / migration | Reservation schema remains at `0003`; no new migration. |
+| Rollback | Reverting the application change needs no schema rollback. Reservations already made while the horizon is active remain valid records; restoring code does not delete or rewrite them. |
+| Known limitations | Two concurrency tests were skipped on SQLite; no post-change PostgreSQL/Supabase run, hosted CI run, SMTP test, deployment, or human review is claimed. |
+| Release decision | **HOLD** — owner: project team / release owner not assigned. Reasons: C08 decision not independently reviewed; teammate clean checkout not performed; hosted workflow not run. Reconsider after those evidence items are completed and the 14-day policy is confirmed. |

@@ -33,6 +33,8 @@ Main rules: one user per resource and day, one desk per user and day, parking on
 | [Detailed design](docs/detailed-design.md) | how confirming a reservation works inside |
 | [Evidence](docs/evidence.md) | what was tested and measured |
 | [Risks and plan](docs/risks.md) | what can go wrong and what is still open |
+| [C08 change card](docs/intent-and-change.md) | why the booking horizon changed and what it affects |
+| [C08/C09 evidence](docs/evidence-and-evolution.md) | baseline, verification, and release decision |
 | Assessments: [of our project](docs/assessments/c06-our-project-by-edugrid.md), [written by us](docs/assessments/c06-rent-a-partner-by-us.md) | what the C06 peer reviews found |
 
 The same documents as a web page: open `docs/index.html` through a web server, for example `python -m http.server` in the repository root and then `http://127.0.0.1:8000/docs/`.
@@ -141,6 +143,25 @@ docker stop ors-pg
 ```
 
 Results are recorded in [Evidence](docs/evidence.md).
+
+### Release verification
+
+The locked dependency set and one-command release check use Python 3.13.2.
+Windows (after creating `.venv` with `scripts\first-run.ps1`):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-lock.txt
+.\.venv\Scripts\python.exe scripts\verify_release.py
+```
+
+macOS / Linux:
+
+```bash
+.venv/bin/python -m pip install -r requirements-lock.txt
+.venv/bin/python scripts/verify_release.py
+```
+
+The script runs Django system checks, verifies there are no uncommitted model migrations, executes the full test suite against its isolated SQLite test database, migrates a separate temporary SQLite database, starts the real Django HTTP server, and requests `/`. The temporary smoke database is removed afterwards. It does not use `.env`, a shared database, credentials, or SMTP. GitHub Actions runs the same script on pushes and pull requests (`.github/workflows/ci.yml`); see the [C09 release record](docs/evidence-and-evolution.md#c09-integration-ci-and-release-record) for the observed local result and the limits of the current CI evidence.
 
 ## Project layout
 

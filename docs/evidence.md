@@ -20,11 +20,11 @@ What was actually run and measured, and what we did with each finding. A claim c
 
 ## 1. Current test result
 
-Latest run: 8 Dec 2026 in the working tree based on `2c8b9eb3accaef06c55f84f41351974a3464be1d`. Historical results from 6 Dec remain below.
+Latest run: 8 Dec 2026 in the working tree based on C08 implementation commit `9b51912e77306fd0c57d4cc4df23549031e4a323`. Historical results from 6 Dec remain below.
 
 | Run | Command | Result |
 | --- | --- | --- |
-| Latest SQLite | `.venv\Scripts\python.exe manage.py test` | 103 tests, OK, 2 skipped (the concurrency tests need PostgreSQL) |
+| Latest local verification | `.venv\Scripts\python.exe scripts\verify_release.py` | 104 tests, OK, 2 skipped (the concurrency tests need PostgreSQL); migration, Django checks, and HTTP smoke test passed |
 | Baseline SQLite, 6 Dec 2026 | `python manage.py test` | 94 tests, OK, 2 skipped |
 | PostgreSQL 16, local container, 6 Dec 2026 | `TEST_DATABASE_URL=postgresql://postgres@127.0.0.1:54329/postgres python manage.py test` | 94 tests, OK; this was before CR-01 |
 | Migration on existing rows, 6 Dec 2026 | PostgreSQL 16: migrate to `0002`, insert a confirmed desk and parking for a past day and for tomorrow, migrate to `0003` | applied; `resource_type` copied to all four rows; the past two became `COMPLETED`, the future two stayed `CONFIRMED` |

@@ -1,0 +1,9 @@
+# Resolved with Python 3.13.2 on Windows; also used by the Linux CI job.
+asgiref==3.13.0
+dj-database-url==2.3.0
+Django==5.1.15
+psycopg2-binary==2.9.13
+python-dotenv==1.2.4
+sqlparse==0.6.1
+typing_extensions==4.16.0
+tzdata==2026.6

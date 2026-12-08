@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -127,4 +127,26 @@ class BookingHorizonTests(TestCase):
         self.assertEqual(
             response.context["date_form"].fields["reservation_date"].widget.attrs["max"],
             (self.today + timedelta(days=14)).isoformat(),
+        )
+
+
+class BookingHorizonPersistenceTests(TransactionTestCase):
+    def test_allowed_boundary_commits_and_over_limit_request_leaves_no_row(self):
+        user = get_user_model().objects.create_user(username="integration", password="password12345")
+        desk = Resource.objects.create(name="I01", resource_type=Resource.ResourceType.DESK)
+        today = timezone.localdate()
+        allowed_date = today + timedelta(days=14)
+        rejected_date = today + timedelta(days=15)
+
+        created = create_reservation(user=user, resource=desk, reservation_date=allowed_date)
+        persisted = Reservation.objects.get(pk=created.pk)
+
+        self.assertEqual(persisted.status, Reservation.Status.CONFIRMED)
+        self.assertEqual(persisted.reservation_date, allowed_date)
+        with self.assertRaisesMessage(ReservationError, "up to 14 days ahead"):
+            create_reservation(user=user, resource=desk, reservation_date=rejected_date)
+        self.assertFalse(
+            Reservation.objects.filter(
+                user=user, resource=desk, reservation_date=rejected_date
+            ).exists()
         )
