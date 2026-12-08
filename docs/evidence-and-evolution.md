@@ -189,6 +189,16 @@ django.db.utils.OperationalError: unable to open database file
 
 **Conclusion:** expected access requests and normal domain refusals need not be error logs; an audit trail would be a separate policy. The database failure was diagnosed from the timestamped Django error and traceback, while reservation states were established by database reads, not inferred from logs. The development server's observed request output is transient console output, not a retained log file. The temporary test database and synthetic data were removed after recording these results.
 
+## C11 — Validation plan (prepared, not executed)
+
+| Item | Prepared basis |
+| --- | --- |
+| Product snapshot | `221159d64679ccb5f94d3b46ab3ef476507b40be` (`main`), Python 3.13.2, Django 5.1.15; repository: [jakubcernik/Office-Reservation-System](https://github.com/jakubcernik/Office-Reservation-System). |
+| Plan revision | C11 draft 1. Four product-specific protocols and blank observation records are in [c11-validation-plan.md](c11-validation-plan.md); handout-only prompts are separated in [c11-participant-materials.md](c11-participant-materials.md). |
+| Setup preflight | On a temporary SQLite DB, `manage.py check`, migrations, and `seed_demo_data --desks 3 --parking-spots 1` succeeded; the seed contained A01–A03, P01, VED-01, P-VIP and zero reservations. The database was removed after the setup check. This validates preparation only, not participant tasks. |
+| Study results | **NOT RUN — C12 pending.** No participant observations, interview answers, acceptance decisions, or pilot outcomes are claimed. C12 method selection remains open. |
+| Template note | The worked example `C11_Worked_Example_CZ_EN.html` was reviewed. The linked empty CZ/EN templates were not present in the local Downloads or repository directories; the plan follows the assignment and worked-example structure. |
+
 ### Independent review record — PR #5
 
 | Item | Observed result |
